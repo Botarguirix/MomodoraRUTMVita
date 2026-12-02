@@ -490,3 +490,18 @@ la misma huella del jugador en `rmForest01`, salvo lo aleatorio. Se corrigieron 
 - **Vita (segunda)**, mismo recorrido sin perfiladores: logica `rmCells18` 4.7 -> **3.6 ms**, `rmChurch13` 5.5 -> 4.2, `rmChurch12`
   5.7 -> 5.2; las cuatro salas a 60 pasos/s. `rmCells18` aun pierde 12 % de frames por picos sueltos (peor frame ~47 ms), no por la
   media (cpu 12 ms).
+
+## Rendimiento: picos de `rmCells18` (02-12-2026, tarde)
+- Con `perfverbose` en la Vita: el primer segundo tras entrar va a ~45 fps (carga: logica de 23-33 ms en algunos frames). Despues el
+  frame queda al borde del presupuesto (logica ~5.2 + dibujo ~9.1 + espera de GPU ~2.1 = ~16.4 ms), y cualquier variacion lo pasa y
+  salta el dibujo del siguiente.
+- Atajo nuevo de `oWater_Draw_0` (fuera del repositorio; dos `draw_sprite_ext` por cada 16 px de ancho). Capturas con `--det 7`
+  identicas con y sin (`VS_SINATAJO=oWater`). En la Vita esta activo (9 atajos) pero **no se nota**: `rmCells18` 12.2 % perdidos
+  (antes 12 %), logica 3.7 ms, dibujo 8.0 ms. La CPU maxima del frame es 16.5 ms y aun asi se pierden frames: lo que queda es espera
+  de GPU / sincronismo, no CPU. Para bajarlo habria que mirar el lado de la GPU (superficies de oscuridad y niebla a pantalla
+  completa), no mas atajos.
+- `UndergroundLamp_Draw_0` (5 instancias, ~0.8 ms) se dejo sin atajo: seis `draw_sprite_ext` con aritmetica de RValue y
+  `sin`/`cos`; con la CPU ya por debajo del presupuesto no compensa el riesgo.
+- `save/prof`, `profphase`, `proffases` y `perfverbose` en la Vita valen ahora tambien con sufijo, como `yycperfil`.
+- Recorrido limpio (segunda Vita): `rmChurch12` 60 pasos/s (1.7 %), `rmCells18` 60 (12.2 %), `rmChurch13` 60 (0 %), `rmCourtyard` 60 (0 %).
+- La camara que se queda fija en el segundo salto de pantalla de ese recorrido es del juego: se entra en una sala de jefe.

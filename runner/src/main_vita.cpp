@@ -332,10 +332,10 @@ int main(int, char**) {
     bootMark("init ok");
     logf("[arranque] game.vsd: lectura %.0f ms, analisis %.0f ms\n", vs::gVsdReadMs, vs::gVsdParseMs);
     if (vs::testFileExists(saveDir, "yycperfil")) vs::gYycPerf = true;   // Momodora: perfilador de la logica traducida
-    if (sceIoGetstat((saveDir + "/prof").c_str(), &st) >= 0) game.prof = true; // perfilador: crea el archivo save/prof
-    if (sceIoGetstat((saveDir + "/profphase").c_str(), &st) >= 0) { game.prof = true; vs::gProfPhaseOnly = true; } // fases + scripts con AOT
-    if (sceIoGetstat((saveDir + "/proffases").c_str(), &st) >= 0) { game.prof = true; vs::gProfPhaseOnly = true; vs::gProfLight = true; } // solo fases
-    if (sceIoGetstat((saveDir + "/perfverbose").c_str(), &st) >= 0) game.perfVerbose = true; // una linea [perf] por segundo
+    if (vs::testFileExists(saveDir, "prof")) game.prof = true; // perfilador: crea el archivo save/prof
+    if (vs::testFileExists(saveDir, "profphase")) { game.prof = true; vs::gProfPhaseOnly = true; } // fases + scripts con AOT
+    if (vs::testFileExists(saveDir, "proffases")) { game.prof = true; vs::gProfPhaseOnly = true; vs::gProfLight = true; } // solo fases
+    if (vs::testFileExists(saveDir, "perfverbose")) game.perfVerbose = true; // una linea [perf] por segundo
     { if (vs::testFileExists(saveDir, "profdibujo")) vs::gDrawProf = true; }
     gAudioRun = true;
     // audio en el nucleo 1 (la mezcla no debe competir con la logica del nucleo 0)
