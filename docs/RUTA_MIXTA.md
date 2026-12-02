@@ -1,0 +1,358 @@
+# Ruta mixta: motor de Valdis + lógica YYC traducida — estudio (30-11-2026)
+
+Idea: usar el runner de Valdis (C++ nativo, 60 fps ✅ en Valdis) como motor y traducir de x86 a C **solo** las 3955
+funciones `gml_*` de Momodora, implementando las funciones del motor de YoYo a las que llaman.
+Nada de esto está probado en la Vita ni en el PC: es un inventario con cifras medidas en PC (🖥️) y estimaciones (⚠️).
+
+## Datos de partida (🖥️)
+- La build de macOS tiene **tabla de símbolos completa** (`work/mac/simbolos.tsv`): nombres y tipos C++ de la lógica y del motor.
+- Coste propio de la lógica en la primera sala: 0,09–0,17 M instrucciones x86 por frame (~2 %); el resto es motor de YoYo.
+- La lógica hace **7400–12 900 llamadas al motor por frame** y se ejecutan **~120–135 eventos `gml_*` por frame** (`tools/cgreparto.py`, volcados de cg5).
+
+## Lo que la lógica necesita del motor (de `tools/macllamadas.py` → `work/mac/llamadas_gml.tsv`)
+180 225 llamadas estáticas desde las funciones `gml_*`, a **100 destinos distintos**:
+
+| Grupo | Ejemplos | Notas |
+|---|---|---|
+| Valores (`RValue`/`YYRValue`, 16 bytes) | `FREE_RValue__Pre` (79 294 llamadas), `REAL_RValue`, operadores `+ - * /`, comparación, `YYSetString` | Hay que respetar el formato de memoria de YoYo |
+| Variables | `Variable_GetValue_Direct`, `Variable_SetValue_Direct`, `YYGML_Variable_*`, y sobre todo **`self->vtable[2](self, id)`**, que devuelve un puntero a la casilla `RValue` de la variable | El código lee y escribe **en el sitio**: las instancias deben tener esa disposición de memoria |
+| Control | iteradores `with`, `YYGML_CallLegacyFunction` (3916), scripts `gml_Script_*`, pila de trazas, `_Unwind_Resume` (solo limpieza) | |
+| Funciones integradas | 213 `g_FUNC_*` (vía «legacy») + ~60 `YYGML_*` directas = **263 distintas** | |
+| Variables | 1468 `g_VAR_*` (del juego e integradas como `x`, `sprite_index`...) | Se resuelven por nombre al arrancar |
+
+## Cruce con el runner de Valdis (solo lectura de `ValdisStoryVita/runner/src`, ~11 000 líneas)
+- El runner implementa **179** funciones integradas (las que usa Valdis). De las 263 de Momodora **ya están 79; faltan 184**
+  (`work/mixta/faltan.txt`).
+- Faltan de todo tipo:
+  - triviales: `sin`, `cos`, `abs`, `max`, `lerp`, cadenas...;
+  - estructuras: `ds_list`, `ds_map`, `ds_queue` y regiones de `ds_grid`;
+  - **superficies y shaders**: el cambio de paleta `pal_swap` los usa y Valdis no tiene ninguno de los dos;
+  - tiles, activación y desactivación de instancias, `path_*`, archivos de texto e `ini`, audio con emisores;
+  - sustitutos vacíos: Steam, ventana, `external_*`.
+- El modelo de datos de Valdis (`Value`, `Instance`) **no es** el de YoYo: hace falta una capa compatible con YYC
+  (RValue de 16 bytes, cadenas y arrays con contador de referencias, objetos con la tabla virtual que espera el código).
+
+## Estimación de CPU en la Vita ⚠️ (sin medir)
+- Lógica traducida: 0,09–0,17 M instr. × 5,6 ciclos ÷ 500 MHz ≈ **1–2 ms**.
+- 7400–12 900 llamadas al motor por frame, nativas, a ~50–150 ciclos ≈ **1–4 ms**.
+- Motor: el de Valdis, que en salas normales cabe en el frame a 60 fps ✅ (en Valdis, no en Momodora).
+- Total plausible por debajo de 16,7 ms, frente a ~70 ms de la traducción completa. **Hay que demostrarlo.**
+
+## Trabajo (copia del runner en esta carpeta; Valdis no se toca)
+1. Capa YYC: `RValue`, cadenas, arrays, instancias con tabla virtual, ~100 ayudas del motor, iteradores `with`, llamadas legacy.
+2. 184 funciones integradas que faltan, más las variables integradas por número (tabla número → nombre).
+3. Leer `game.unx` con el conversor de Valdis (mismo formato GMS1; comprobar).
+4. Traducir las funciones `gml_*` **del ejecutable de Mac** (con nombres, las llamadas se enlazan por nombre) o del de Linux
+   (habría que emparejar ~300 direcciones del motor con sus nombres).
+5. Despacho de eventos del runner hacia las funciones traducidas, como el AOT de PC de Valdis.
+
+## Riesgos
+- **1:1**: el motor de Valdis se validó con Valdis. Momodora puede depender de detalles de YoYo (orden de eventos, profundidad,
+  colisiones precisas, `with`, desactivación de instancias) que Valdis no usaba.
+- Superficies y shaders: nuevos en el runner.
+- Sin referencia para comparar automáticamente: el original de Linux no se puede inspeccionar con facilidad. Habría que
+  registrar el estado de las instancias en el original (en WSL) y en el runner.
+- Volumen: la capa YYC + 184 funciones es comparable a una parte grande del runner actual.
+
+## Prueba mínima propuesta antes de comprometerse
+Traducir unos pocos eventos simples (por ejemplo `oForestProp_Step_0`), compilarlos en el PC contra una capa YYC mínima y
+comprobar que corren. Con eso se ve si la capa compatible es manejable antes de portar nada a la Vita.
+
+## Prueba mínima: resultado (🖥️ PC, 30-11-2026)
+Dos eventos traducidos desde el ejecutable de Mac y ejecutados sobre una capa YYC mínima escrita en C (64 bits, memoria del
+invitado emulada como en la prueba 2). Sin la Vita y sin el runner de Valdis todavía.
+
+- `oMoney_Alarm_0` (variable = 1) y `oForestProp_Step_0` (el adorno del bosque que se balancea; el evento de lógica más caro de la
+  primera sala), con sus constructores estáticos: 4 funciones, 353 instrucciones, **traducidas por `xlat.py` sin cambiarlo**.
+  Solo se añadió lo propio de Mac: el truco `call`/`pop` de clang (`tools/mixta/xlmac.py`).
+- GML reconstruido de `oForestProp_Step_0`:
+  `if (global.v4c == 3) instance_destroy(); image_index = v47; v120 += 1; image_angle = v107 + v60 + v354 * sin(v120 / v15);`
+  `if (v107 > 0) v107 -= 1; else if (v107 < 0) v107 += 1;` (comparaciones con `g_GMLMathEpsilon`).
+- Capa (`tools/mixta/yyc_capa.c`, ~250 líneas):
+  - las 12 funciones del motor que usan (`RValue` real, `=`, `+=`, `-=`, `+`, `*`, `/`, liberar, `Variable_SetValue_Direct`,
+    `instance_destroy`, `CallLegacyFunction` con `sin`, `__cxa_atexit`);
+  - la tabla virtual de instancia con `InternalGetYYVarRef`;
+  - la resolución por nombre de las 1468 `g_VAR_*` y 213 `g_FUNC_*`, como hace el motor al arrancar.
+- **26 de 26 comprobaciones idénticas bit a bit** en 6 casos: destrucción, las tres ramas de `v107`, límites del margen.
+  La pila, la pila x87 y la traza de pila de YoYo quedan restauradas. 21–23 llamadas al motor por ejecución del evento.
+- Ojo: lo «esperado» sale de leer el desensamblado, no de ejecutar el original. Comprueba la traducción y la capa juntas,
+  pero no es una comparación 1:1 con el x86 original (para eso hace falta un compilador de C de 32 bits en WSL: `gcc-multilib`).
+- Hallazgo: el juego usa `g_GMLMathEpsilon` = **1e-10** (en el archivo), no el 0,00001 por defecto de GMS 1.4.
+
+### Escala (`tools/mixta/cobertura.py`)
+- **7906 de 7910** funciones `gml_*` (eventos, scripts, salas y sus constructores) pasan el traductor tal cual (99,9 %).
+  Las 4 restantes y otras 7 usan tablas de saltos (`switch`) con el formato PIC de Mac: falta soportarlas.
+- El código alcanzable llama a **97 funciones distintas del motor** (`work/mixta/motor_necesario.tsv`), además de las 263
+  integradas por nombre (79 ya en Valdis).
+
+### Siguiente paso posible
+Ampliar la capa a las 97 funciones del motor y montar el despacho de eventos sobre una copia del runner de Valdis
+(colisiones, dibujo, salas). Antes, si se quiere 1:1 estricto: comparar con el original nativo en WSL (necesita `gcc-multilib`).
+
+## Decisión (30-11-2026): **se sigue la ruta mixta**
+Elegida por el usuario frente a «traducción completa primero». Consecuencia aceptada: el 1:1 del motor no viene por construcción;
+hay que buscar y corregir las diferencias entre el motor de Valdis y el de YoYo.
+
+### Base comprobada (🖥️)
+- Copia del runner de Valdis en `runner/` (commit `93a33da`, ver `runner/ORIGEN.md`). El original no se toca.
+- Su conversor lee el `game.ios` **de Mac** sin errores: 273 salas, 815 objetos, 931 sprites, 210 sonidos, 10 texturas, 507 scripts.
+  Se usan los datos de Mac porque la lógica traducida es la de Mac (lleva números de objeto, sprite y sala incrustados).
+- **Los 2671 eventos de objeto de los datos tienen cada uno su función `gml_Object_<objeto>_<Evento>_<n>`** en el ejecutable de Mac,
+  sin que falte ni sobre ninguna (`vsdinfo objevents`). Las colisiones usan el número del otro objeto. Hay `gml_Room_<sala>_Create`.
+- Pendiente del conversor: el orden de salas de GMS 1.4 sale vacío.
+- Tamaño a traducir: 3955 funciones, 1,74 M instrucciones (incluye bloques de excepciones que no se traducen) + 3955 constructores
+  (67 000). C estimado 150–200 MB ⚠️: generar en muchos archivos y compilar en paralelo.
+
+### Hitos
+| Hito | Qué | Hecho cuando |
+|---|---|---|
+| M1 | Traducir y compilar todas las `gml_*` en el PC | Las 3955 funciones compiladas; tiempo y tamaño medidos |
+| M2 | Puente runner ↔ lógica: instancias con su bloque YYC en memoria del invitado, eventos → funciones traducidas, variables integradas ↔ `Instance` del runner | La primera sala crea sus instancias y ejecuta sus eventos |
+| M3 | Capa YYC completa: cadenas, arrays, `with`, scripts, las 97 funciones del motor y las 184 integradas que faltan | Título y primera sala en el PC con captura, sin «FALTA» en el registro |
+| M4 | Huella frente al original (estado por frame, misma entrada) | Diferencias localizadas y explicadas |
+| M5 | Vita: compilar, memoria, CPU por frame [CPU-bound] | Título ✅ en la Vita con medidas |
+
+## M1: toda la lógica traducida y compilada (🖥️ PC, 30-11-2026)
+- `tools/mixta/xlall.py`: 7906 funciones traducidas (1 538 830 instrucciones alcanzables) en 119 archivos de C (95 MB), más tabla de
+  direcciones y nombres y sustitutos para lo que falta (4 funciones con `switch` de Mac; 85 funciones del motor aún sin capa).
+- **Compilan los 121 archivos sin errores**: 13 min con 8 procesos (gcc 16 de MSYS2, x86-64, `-O1`).
+- Tamaño del código máquina: **103 MiB** con `-O1` y comprobaciones de límites en cada acceso. Es demasiado para la Vita.
+  Muestra (`xl_000.c`): `-O1` 866 KB → `-Os` 435 KB → **`-Os` sin comprobaciones 383 KB (−56 %)** → total estimado ~45 MiB en x86-64 y
+  ~30–35 MB en ARM Thumb-2 ⚠️ (sin medir; el AOT de Valdis ocupaba 21–36 MB).
+- Siguiente reducción (traductor): no guardar ni recargar los 8 registros SSE y los 8 generales en cada llamada al motor
+  cuando la función no los usa, y quitar las banderas que nadie lee.
+- Los registros SSE 128 bits se copian en cada `SAVE()`/`LOAD()`: probablemente la mayor parte del tamaño.
+
+## M2: el runner ejecuta la lógica traducida (🖥️ PC, 30-11-2026)
+- `runner/src/yyc.cpp` (puente) + `yyc_gml.inc` (44 adaptadores generados por `tools/mixta/gengml.py`) + `fn_momo.cpp`
+  (~150 funciones integradas de GMS 1.4 que Valdis no tenía) + enganches en `runtime.cpp`, `vm.cpp`, `main_pc.cpp` (`--yyc RUTA`).
+- Cómo numera YYC las variables (averiguado en el ejecutable de Mac):
+  - integradas: número = orden de registro en `InitLocalVariables`/`InitGlobalVariables`/`InitYoYoBuiltInVariables` (211, `work/mixta/integradas.tsv`);
+  - propias: casilla fija del compilador, densa (1111 de instancia, 305 globales); por nombre solo se accede a 41 integradas.
+    `Variable_*_Direct` usa `<10000` = integrada, `>=100000` = casilla + 100000. `GetYYVarRef(id)` = `vars[id]`.
+- Otras piezas resueltas: iteradores `with` (lista con centinela, recorrida hacia atrás), `YYStrBuilder` {datos, capacidad, longitud},
+  `ds_grid_get` devuelve `RValue*`, `g_GMLMathEpsilon` = 1e-10, los ids de instancia nuevos empiezan tras el mayor de las salas.
+- Arreglos del desensamblado: 5 funciones `gml_*` descuadradas por el barrido lineal de `objdump` (`tools/mixta/redis.py`).
+- **Resultado**: arranca; constructores (3955), `oMain_Create` completo (paletas, mapas de cadenas, mando, ini) en 55 ms;
+  `rmInit` → `rmMenu`; se crea `oMainMenu`; **el logo de Playism se dibuja** (captura `work/mixta/s120.png`). Sin fallos en 600 frames.
+- Falta para ver el título y el menú: superficies (render a textura) y shaders (paletas), escalado de la vista, audio por streams.
+
+## M3 (en curso): título, menú y primera sala en PC (🖥️ 30-11-2026)
+- **Superficies** en `gfx` (framebuffer: GL en PC, vitaGL en la Vita sin probar): pila de destinos, cámara por destino, inversión vertical al
+  muestrearlas, `surface_getpixel` (lo usa el sistema de paletas), `draw_clear_alpha`, `draw_set_colour_write_enable`.
+- **Orden de dibujo de GMS 1.4** con la lógica YYC: Pre Draw → sala (Draw Begin, Draw, Draw End) dentro de `application_surface`
+  (320×240) → `application_surface` a la pantalla → Post Draw → Draw GUI. `oMain` compone el fotograma en su Post Draw.
+- La ventana del juego es la pantalla: 960×544 sin estirar. El juego elige él mismo llenar el alto (725×544, centrado).
+- Corregido por el camino:
+  - pila del invitado alineada a 16 bytes (clang usa `movaps` en la pila);
+  - `YYSetString` y los resultados de las integradas no liberan el valor anterior, como el motor original (liberar basura de
+    la pila corrompía la instancia de `oMain`);
+  - alfa de dibujo en `draw_sprite`/rectángulos/líneas/fondos;
+  - tablas de salto PIC de Mac (`tools/mixta/jtfix.py`, 6 funciones; queda `scrChestStep`);
+  - `font_add_sprite_ext`, `draw_background_tiled`, `room_goto_next`, `sign`, `irandom`, `abs`.
+- **Resultado (capturas en `work/mixta/`)**: logo de Playism → **pantalla de título** → **menú de partidas** con texto →
+  pantalla de controles → **`rmForest01` (primera sala jugable) igual que el original**, sin fallos en 3600 frames.
+- Pendiente: shaders (paletas: Kaho no se ve), audio (streams de música, sonidos), mando de la Vita, anchura del espacio
+  en las fuentes de sprite, `scrChestStep`, y después la Vita.
+
+### Shaders, audio y mando (🖥️ PC, 30-11-2026)
+- **Shaders**: los 9 del juego (`masking_shader`, auras, `shd_color_swapper_22` = paletas, `shd_overlay*`) se exportan de `SHDR` a
+  `vsdata/shaders/N.{glv,glf,esv,esf}` (de momento con un script; falta en el conversor). En PC se compila el GLSL de escritorio con
+  atributos `in_Position/in_Colour/in_TextureCoord` y `gm_Matrices[4]` = proyección × vista. Los 9 compilan. En la Vita habrá que usar
+  la variante GLSL ES con vitaGL (sin probar).
+- **Kaho invisible**: no era el shader. `YYGML_Variable_GetValue/SetValue(objeto, id, …)` reciben la **casilla sin desplazar** (no
+  100000 + casilla); se leía la orientación del jugador como 0 y Kaho se dibujaba con `image_xscale = 0`. Corregido: Kaho aparece con su
+  paleta.
+- **Audio**: `audio_create_stream` registra los `music/*.oggx` (Ogg normales) como sonidos; `audio_play_sound_at` sin posición;
+  `audio_sound_gain` por voz. El juego llama a reproducir y los archivos se abren sin error. **No verificado de oído.**
+- **Mando**: `gamepad_button_check_pressed/released` con el estado del frame anterior. `main_vita.cpp` ya traduce los botones de la
+  Vita a `gp_face1…`. El juego tiene modo «mando» en la pantalla de controles.
+- Rendimiento orientativo en PC (no es la Vita): lógica 0,2 ms de media por frame en `rmForest01` (máx. 4 ms).
+
+### Pruebas jugando en PC (🖥️ 30-11-2026)
+`tools/mixta/partida.sh FRAMES DIR [CADA]`: partida automática desde cero (vacía `work/mixta/save`) que pasa diálogos y salta con `A`
+mantenida, anda a la derecha, ataca (`S`), dispara (`D`) y rueda (`Q`); capturas y resumen de fallos. Diagnóstico por entorno:
+`YYC_LOGFN`/`YYC_LOGOBJ`/`YYC_LOGN`/`YYC_LOGSKIP` (argumentos y resultado de una integrada), `YYC_LOGUNDEF`, `YYC_SLOTS=obj:casillas`,
+`YYC_TRAZA=N`, `YYC_CUENTA`.
+
+Encontrado y corregido:
+- **Carteles del tutorial con «undefined»**: el código de creación de las instancias de sala (`gml_RoomCC_<sala>_<n>_Create`) no se
+  enlazaba; el conversor perdía el número `n` al no haber bloque `CODE`. Ahora lo conserva y el puente lo enlaza.
+- **Guardar y cargar**: el juego guarda con `json_encode` y carga con `json_decode`. El `json_decode` de Valdis era un sustituto
+  vacío y `json_encode` no respetaba las listas y mapas anidados. Implementados los dos (con `ds_map_add_list`, `ds_map_add_map`,
+  `ds_list_mark_as_map`). La partida guardada se carga en su sala y posición.
+- Faltaban `random_range`, `action_kill_object` y las integradas `sprite_xoffset`/`sprite_yoffset`.
+
+Resultado: menú → intro con diálogos → `rmForest01` (tutorial con texto, Kaho salta, dispara y ataca, «Progress saved!») →
+**`rmForest02`**; guardar y volver a cargar funciona. Sin fallos ni caídas en partidas de 15 000 frames.
+Sin aclarar: en `rmForest02` la partida automática deja a Kaho parada junto a un pilar (puede ser la secuencia fija de teclas o un
+fallo de física; habrá que verlo con la comparación frente al original, M4, o jugando a mano).
+
+## M5: en la Vita (✅ PCH-1101, 30-11 y 01-12-2026)
+- VPK `MOMO00003` (`build/vita/vsvita.vpk`, 19 MB): runner + lógica traducida compilada para ARM (`-Os -marm`: en Thumb las funciones
+  enormes dan «conditional branch out of range»; 44 min con 8 hilos). Datos en `ux0:data/momodora/` (`vsdata` del PC, `game/` con
+  `music/`, `language/`, `*.ini`, y el ejecutable de Mac), subidos con `tools/mixta/subir_datos.sh`.
+- Arreglos para la Vita: montón de newlib 130 MB (con 170 MB el proceso no llegaba a `main`); el ejecutable de Mac se lee por
+  segmentos; FPSCR sin FZ/DN en el hilo principal; shaders GLSL ES (`.esv/.esf`); matriz propia para `gm_Matrices` (vitaGL no admite
+  `gm_Matrices[4]` ni devuelve la matriz de GL); color de vértice en float para los shaders; ubicaciones de atributos consultadas.
+- **Superficie dibujada sobre sí misma** (`surface_set_target(4); draw_surface(4, …)` con `shd_overlay`): en la GPU por baldosas la
+  superficie no está en memoria hasta cerrar la escena; se leía el frame anterior y el tinte se acumulaba (todo amarillo/rojo).
+  Ahora se copia antes a una superficie temporal.
+- ✅ Visto en la consola: título, menú, pantalla de controles, `rmForest01` con Kaho, textos y tutorial.
+- **Rendimiento medido** ✅ (CPU a 444 MHz, sin overclock), `rmForest01`, por frame [CPU-bound]: lógica 14,5 ms + dibujo 20,7 ms
+  (eventos Draw traducidos + gfx) = ~35 ms → ~28 fps con el salto de dibujo. Espera de GPU 0,1 ms. Objetivo: 16,7 ms.
+- Aclaración: aquellos ~28 fps eran pasos de lógica; el contador de la pantalla (frames presentados) marcaba **14**.
+- **Optimización 1 (01-12-2026)** ✅ medido en la consola, misma sala y mismo reloj, sin perfilador:
+  **lógica 4,5 ms + dibujo 7,5 ms = 12 ms/frame**, espera de vsync 4,3 ms, **60 fps presentados** (contador de la pantalla en 60,
+  visto en la captura de la Vita). Cambios, medidos juntos (no por separado):
+  - `gmem` (base de la memoria del invitado) declarada `const` en el código traducido: GCC la recargaba tras cada escritura
+    (aliasing por `memcpy` + `-fno-strict-aliasing`). −15 % de instrucciones ARM en `oForestProp_Step`; seguramente lo que más pesa.
+  - `-DXL_NOCHECK`: sin comprobación de límites en cada acceso a memoria (solo Vita; el PC la conserva para encontrar fallos).
+  - `SAVE/LOAD` sin los 8 registros xmm (no se conservan entre llamadas en el ABI i386): 256 bytes menos por llamada al motor.
+  - `CALLI`: la llamada más frecuente (`vtable[2]` = referencia a variable) va primero; instancia del bloque YYC por índice.
+- Perfilador: en la Vita solo mide eventos de nivel exterior e integradas (el reloj es una llamada al sistema; cronometrar cada una de
+  las ~8000 llamadas a la capa inflaba las cifras). Con perfilador: eventos 13,4 ms; los más caros oForestPropController_Draw 2,7,
+  oForestProp_Step (×162) 2,5, oPlayer_Draw 2,1, oMain_Draw_77 1,3 ms.
+- ⚠️ Solo medido en `rmForest01` con Kaho quieta tras el tutorial. Falta medir combate, salas con más enemigos y efectos.
+- Arranque: ~8,8 s hasta la primera sala (6,8 s de tablas y constructores). Memoria libre de vitaGL: 146 MB.
+
+## M4: huella frente al original (🖥️ 01-12-2026)
+Detalle en [M4_HUELLA.md](M4_HUELLA.md). Resumen: con el mismo guion, el original de Linux (trazado con ptrace) y nuestra ruta mixta dan
+la misma huella del jugador en `rmForest01`, salvo lo aleatorio. Se corrigieron 8 diferencias del motor de Valdis frente al de YoYo.
+
+## Rendimiento en varias salas (✅ Vita, 01-12-2026, 444 MHz)
+- Recorrido real (alguien jugando en la consola) y saltos de sala de depuración (`save/warp.txt`):
+  - `rmForest01`, `02C`, `05B`: 58–62 pasos/s (lógica 3–6 ms, dibujo 4–9 ms).
+  - `rmForest02/03/04`: **22–55 pasos/s** en tramos (lógica 7–11 ms, dibujo 16–35 ms). Por debajo de 60 **el juego va más lento**.
+- Perfilador de dibujo por partes (`save/profdibujo`): casi todo el dibujo son **los eventos Draw del juego** (~8 ms); tiles, fondos,
+  superficies y envío a la GPU suman ~2 ms. En PC, el mismo dibujo cuesta 0,9 ms (2500 vértices, 45 lotes).
+- Por evento (`save/yycperfil`): `oMonkey_Draw_0` **~2 ms por mono** (el script `pal_swap_set` pide `shader_get_uniform`, `string`,
+  `color_get_*` y `shader_set_uniform_f` ~40 veces por instancia), `oForestPropController_Draw` 2,7–3,9 ms, `oForestProp_Step` (×160–228)
+  2,5–3,6 ms, `oPlayer_Draw` 2,1 ms, `oMain_Draw_77` 1,3 ms.
+- Los eventos Draw **no se pueden saltar** sin romper el 1:1: algunos llaman a `random` y escriben variables (`oMonkey_Draw_0`). El salto de
+  dibujo solo se ahorra la GPU, que aquí casi no cuesta.
+- Arreglos en marcha (sin cambiar la lógica): caché de `shader_get_uniform` por programa, `string()` de enteros sin `snprintf`, sin `cos/sin`
+  con rotación 0, lógica traducida con `-O2` en vez de `-Os`, caché de shaders compilados (el parón de ~5 s al entrar en la primera sala).
+
+## Herramientas para revisar salas en la Vita (01-12-2026, adaptadas del runner de Valdis)
+- **Menú TRUCOS: SELECT + L + R** (en Momodora, SELECT solo sigue siendo del juego; no hay menú MODS). Mientras está abierto, el juego queda en pausa.
+  - *Modo dios*: `global.hp = global.maxhp` en cada frame (archivo `save/godmode`).
+  - *Ir a sala*: Izquierda/Derecha cambia de sala (L/R de 10 en 10), Cruz viaja. Kaho conserva su posición (se mete dentro de los
+    límites de la sala); si aparece en una pared, se elige otra. Salas de menú, prueba y descartadas no salen en la lista.
+  - *Mostrar rendimiento*: fps, lógica y dibujo abajo a la derecha (archivo `save/showperf`).
+- **Recorrido automático: `save/tour.txt`** (`FRAMES n` y una sala por línea). Tras 300 frames en una sala jugable salta a cada sala
+  y escribe en el registro una línea `[recorrido]` por sala (pasos/s, frames perdidos, lógica y dibujo medio y máximo, instancias).
+  Hay que quitar el archivo después: si existe, el recorrido se hace en cada arranque.
+- Perfiladores: `save/profdibujo` (dibujo por partes), `save/yycperfil` (eventos e integradas más caros), `save/sinatajos` (desactiva los
+  atajos nativos para comparar).
+
+## Recorrido del bosque en la Vita (✅ 01-12-2026, 444 MHz, Kaho colocada en la entrada de cada sala)
+- Arreglos de esta tanda: atajos nativos de `oForestProp_Step` y `oForestPropController_Draw` (huellas de estado y capturas idénticas a la
+  versión traducida), caché de `shader_get_uniform`, `string()` de enteros rápido, sin `cos/sin` en sprites sin rotar, `tile_get_ids` real
+  (antes `rmWinterForest01/02` se colgaban 33 s al crearse y quedaban rotas), y **los frames descartados esperan a su plazo** (antes
+  `rmForest01B/10D/18` iban a 90 pasos/s: el juego 1,5 veces rápido).
+- Resultado (29 salas medidas): **24 a 60 pasos/s sin frames perdidos**; `rmForest01B` y `10D` a 60 pasos/s con picos de dibujo;
+  aún justas por lógica: `rmForest10` (lógica 9,7 ms, 15 % de frames sin dibujar), `rmForest11` (9,4 + 7,4 ms, 49 %), `rmForest12B`
+  y `rmForest12D` (715 instancias, **52 pasos/s**: ahí el juego todavía va más lento).
+- La caché de shaders compilados se desactivó (`vglGetShaderBinary` hacía caer el juego); queda el parón de ~5 s al cargar los shaders.
+- `-O2` en la lógica traducida: `vita-elf-create` se cae (0xC0000374) con ese binario; se sigue con `-Os`.
+- Pendiente visual: Kaho sale como un contorno rosa en las salas de nieve (cambio de paleta por shader).
+
+## Salas pesadas del bosque (✅ Vita, 01-12-2026, tarde)
+- Perfil por evento en `rmForest10/11/12B/12D`: `place_meeting` (hasta 174 llamadas/frame, ~7,6 us), `collision_line` (2,5 ms/frame en 11,
+  monos), `event_inherited`, `oEnemyPoison` (x115), `oCentipedeLimb_Step` (x66), `oImp_Step`, `oMonkey_Step`, `oPlayer_Draw` (1,8 ms),
+  `oMain_Draw_77` (1,4 ms).
+- `collision_line`: descarte por caja del segmento antes de recorrerlo punto a punto (mismo resultado). Huella M4 igual.
+- Colocacion de Kaho al saltar: desde 40 px del borde (a 16 px caia en la zona de salida y el juego la mandaba a la sala vecina).
+- Medido: `rmForest11` 60 pasos/s (16 % sin dibujar), `12B` 59, `12D` 55, `rmForest10` 57 con picos de logica de 50-200 ms (por ver).
+- **`vita-elf-create` (SDK 2026-08) se cae con 0xC0000374 segun el contenido del binario**: con el mismo descarte por distancia en
+  `place_meeting` falla siempre; no depende del numero de reubicaciones (probado con 64 000 tras filtrar las relativas,
+  `tools/vita_relfiltro.py`), ni de simbolos, ni de la disposicion (relleno de codigo). Ese descarte queda desactivado. Ideas: otra
+  version de vita-toolchain (descarga: pedir permiso) o reproducir el fallo con un caso pequeno.
+- `vita-agent fs upload` a una ruta ya usada falla a veces con "stale": subir siempre desde un nombre local nuevo y comprobar
+  `"complete":true`; si no, se ejecuta lo que hubiera antes en la consola.
+
+## Tirones y vita-elf-create (✅ Vita, 01-12-2026, noche)
+- **vita-elf-create resuelto**: el runner se compila con `-fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables`
+  (no usa excepciones). Fallaba a partir de ~4958 entradas `.ARM.exidx` (los que pasaban tenian 0x9ad0/0x9ae8 bytes, el que fallaba
+  0x9af8); ahora 0x6d58. Con eso, `place_meeting` lleva su descarte por distancia (mismo resultado).
+- **Cambio de sala**: el juego recorre el mapa con ~10 700 `ds_grid_get` en el primer frame de cada sala (75 ms en la Vita).
+  IMPL propia de `YYGML_ds_grid_get` (sin adaptador generico): `oPlayer_Step_1` de entrada 12 -> 2,4 ms en PC; en la Vita los
+  cambios de sala bajan de ~180 a 49-66 ms. `gengml.py` tiene la lista `NATIVOS` para no regenerar ese adaptador.
+- **Shaders**: se compilan al arrancar (`momoPreloadShaders`, 4,9 s antes del menu) y no en la primera sala.
+- **Menu principal**: `file_exists` de los recursos del juego en cache (el menu pregunta por las partidas en cada frame; 5-7 ms
+  por consulta al disco en la Vita).
+- Medido: `rmForest10` y `11` a 60 pasos/s (10-20 % de frames sin dibujar), `12B` 59 y `12D` 56; sus picos son cambios de sala
+  (Kaho se va sola a la sala vecina desde la entrada elegida).
+- Pendiente: atajo nativo de `oCentipedeLimb_Step` (x70, 2,9 ms/frame en la Vita), colores (ver con el usuario donde ocurre).
+
+## Modo pruebas sin golpes (01-12-2026)
+- Con el modo dios (menu TRUCOS o `save/godmode`), `gml_Script_playerHit` (F_beb00) y `gml_Script_playerHurt` (F_bc6e3) vuelven sin
+  hacer nada: ni dano ni empujon. Van envueltas en el enlazado (`-Wl,--wrap=F_beb00 -Wl,--wrap=F_bc6e3`, `__wrap_` en yyc.cpp); sin
+  modo dios se llama a la traducida tal cual (huella M4 igual). Si se regenera la logica traducida y cambian las direcciones, hay que
+  actualizar esos nombres.
+- Mediciones limpias (Kaho quieta en la entrada, sin cambios de sala): `rmForest10` 59 pasos/s (24 % sin dibujar), `11` 60 (11 %),
+  `12B` 58 (32 %), `12D` 60 (0 %), **`rmForest15` 50 pasos/s (70 %, 717 instancias, logica 10,2 + dibujo 9,0 ms)**. Las cifras de
+  "12D con 715 instancias" de antes eran en realidad de `rmForest15` (Kaho saltaba alli).
+
+## Paletas de personajes y rmForest15 (01-12-2026, noche)
+- **Causa de los colores desfasados**: el sistema de paletas del juego (`pal_swap_add_palette`, en `oMain_Create`) dibuja los sprites
+  de paleta en una superficie y lee sus colores con `surface_getpixel`. En el primer frame las paginas de textura aun no estaban
+  cargadas (carga en segundo plano) y esos dibujos se omitian: **todas las paletas quedaban a 0** y el shader `shd_color_swapper_22`
+  cambiaba los pixeles negros por colores de sustitucion. Arreglo en `gfx.cpp`: dibujando en una superficie, la pagina se carga en el
+  acto. Ahora las paletas leen sus colores reales (p. ej. 18 00 de). Huella M4 igual. Registro de depuracion: `VS_DEPURAR_PIXEL`.
+- `place_meeting`/`instance_place` con 32 o mas instancias del objetivo usan la rejilla espacial de la fase de colisiones
+  (`placeGridGet/placeGridQuery` en runtime.cpp). 370 huellas de estado identicas con y sin rejilla (`VS_SINREJILLA`).
+- `rmForest15` (722 instancias): 49 pasos/s, logica 10,5 + dibujo 9,2 ms. Lo mas caro: `oEnemyPoison` (x80-88, Draw 1,7 + Step
+  0,9 ms), `oMonkey_Draw` 1,7 ms por mono (cambio de paleta), `oPlayer_Draw` 1,8, `oMain_Draw_77` 1,35.
+- Pendiente: en una captura de la Vita en `rmForest15` hay rayos amarillos muy brillantes y contornos naranjas que en PC no salen
+  (sospecha: modo de mezcla aditivo que se queda puesto). Sin reproducir todavia.
+
+## Mas atajos, huella ampliada y -O2 (01-12-2026, noche)
+- **Huella de estado ampliada** (`stateHash`): ahora incluye escalas, angulo, alfa, mascara, visibilidad y las variables de usuario del
+  invitado (`yycHashSlots`). Antes no las cubria: las verificaciones de atajos eran mas debiles de lo que parecian.
+- Nuevos atajos nativos: `oEnemyPoison_Draw_0` y `oEnemyPoison_Step_0` (nubes de veneno, ~80 a la vez). La huella ampliada destapo un
+  error en el Draw (`global[177]`, no `self[177]`): corregido. **Con los 4 atajos, 1120 huellas completas identicas** frente a la
+  version traducida en rmForest02/03/15/12D/10 (`VS_SINATAJOS` / `VS_SINATAJO=nombre` para comparar). `VS_DUMPYY=frame` vuelca el
+  estado de cada instancia (integradas y casillas) para localizar diferencias. `tools/mixta/anotar.py` anota el desensamblado de Mac
+  (integradas, variables, cadenas y constantes).
+- `pal_swap_set` (cambio de paleta) no se hace nativo: crea y copia listas y borra filas de cuadricula; replicarlo sin error es arriesgado.
+- **Logica traducida con -O2** (biblioteca en `build/vita_o2`, `MOMO_GML_PREBUILT`; ~22 min). Con la correccion de .ARM.exidx,
+  vita-elf-create ya no se cae.
+- Medido en la Vita (modo dios): `rmForest15` 49 -> **55** pasos/s, `10` 60 (15 % sin dibujar), `11` 60 (5 %), `12B` 59, `12D` y `06` 60
+  sin perder frames.
+
+### Cofres que dan dinero sin parar (FALLO 12 en SmallChest*_Step)
+- Causa: `scrChestStep` (F_267ea4) usa una tabla de saltos PIC cuya base se **recarga de la pila** (`mov eax,[eax+eax*4+0x..]`
+  tras un `add`), un patron que `jtfix.py` no conocia. La funcion quedaba sin `switch`, el evento abortaba a medias cada frame y el
+  cofre volvia a soltar dinero: 1182 monedas y 1 fps en la Vita.
+- Arreglo: nuevo patron en `tools/mixta/jtfix.py`; `scrChestStep` pasa a `xl_jt.c` con `switch (sprite_index - 426)` de 14 casos.
+  Copia de lo anterior en `work/mixta/gen_copia_jt/`.
+- Comprobado: en PC hash identico al de antes en un recorrido sin cofres (0 de 395 distintos). En la Vita (`rmForest15B`, abriendo el
+  cofre con Cuadrado): 0 FALLO, el contador sube a 28 y se queda ahi, 60 pasos/s (bajada puntual a 49-52 al abrirse).
+  La cantidad 28 no esta comparada con el juego original.
+
+## F1: recorrido de todas las salas buscando fallos de logica (02-12-2026)
+- `tour.txt` acepta `TODAS` (las 241 salas del menu Ir a sala) y `DESDE n` (seguir desde la sala n).
+  `tools/mixta/fallos_por_sala.py REGISTRO` resume FALLO y avisos por sala.
+- PC, 243 salas con modo dios, 180 frames cada una: **0 FALLO**. Pero aparecieron 4 integradas que el runner no tenia y que
+  devolvian `undefined` sin avisar mas que una vez:
+  - `motion_set`: las nubes de veneno (`oEnemyPoison`) no se movian.
+  - `lengthdir_x` / `lengthdir_y`: las patas del cienpies (`oCentipedeLimb`) no se colocaban.
+  - `degtorad` (`rmCity15`).
+  Copiadas del ejecutable de Mac (F_LengthDirX/Y, F_DegToRad, F_MotionSet): float, `cosf`/`sinf`, y lengthdir se queda con la parte
+  entera si la fraccion es < 1e-4.
+- Al arrancar, el registro lista ahora tambien las integradas de llamada directa (`YYGML_*`) que falten (`checkYYG`). Hoy: ninguna.
+- **Asignar `hspeed`, `vspeed`, `speed` o `direction`** iba en double y sin redondeos. Ahora copia `CInstance::SetHspeed/SetVspeed/
+  SetSpeed/SetDirection` y `Compute_Speed1` del original: float, `atan2f`, no hace nada si el valor no cambia, y cada resultado se
+  redondea a entero si esta a menos de 1e-4. Unica diferencia: el original calcula la raiz con `rsqrtss` + un paso de Newton
+  (puede variar en el ultimo bit); aqui `sqrtf`. M4 en `rmForest01`: `x`, `y`, `hspeed`, `vspeed` e `image_index` siguen identicos
+  en los 5398 frames (los sprites distintos son la animacion de reposo aleatoria: el runner tambien siembra con la hora).
+- Pendiente: `move_towards_point` sigue en double.
+- **Caida en la Vita en `rmCity10`** (volcado `psp2core-...-0x0002d33a79`): `surface_create` desde un Draw -> `glTexImage2D` ->
+  `gpu_alloc_texture` -> `write_rgba8888`. Causa: el runner **reutilizaba numeros de superficie liberados**; en GMS 1.4
+  (`GR_Surface_Create`) salen de un contador que solo sube. En `rmCity10`, `oDarknessFogFX` liberaba con el numero de su superficie
+  de la sala anterior la superficie nueva del agua (`oWater`), y el dibujo seguia usandola. Arreglado en `momoSurfNew`; en PC el agua
+  conserva su superficie hasta el fin de sala y su reflejo se ve. M4 igual.
+- Volcados: `tools/vita_core.py` (secciones) y `tools/vita_core_pila.py` (pila -> funciones). El eboot se cargo en 0x8106a000, no en
+  0x81000000: hay que restar el desplazamiento antes de addr2line.

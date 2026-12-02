@@ -1,0 +1,214 @@
+# Momodora: Reverie Under the Moonlight PSVITA — Roadmap (lo que falta)
+
+Actualizado: 2026-11-30 (día 1: viabilidad; dos pruebas de traducción ✅ en la Vita; coste por frame medido: traducir todo daría ~14 fps;
+la build de Mac trae nombres; **ruta mixta (motor de Valdis + lógica traducida) probada en PC con éxito**; decisión pendiente del usuario)
+
+Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendiente · 🔶 avanzado, pero queda algo · ⚠️ estimación sin medir
+
+**Las tres builds de Steam (Windows, Linux, Mac) son YYC**: sin bytecode, así que UndertaleModTool solo sirve para recursos.
+
+**Dos rutas:**
+1. **Traducción completa** (la inicial): el ejecutable x86 de Linux entero (juego + motor de YoYo) a C, con las 420 funciones de
+   sistema reimplementadas. Medido en la primera sala (🖥️): ~6,3 M instrucciones x86 por frame → **~70 ms** a 500 MHz ⚠️ [CPU-bound]
+   (~14 fps). Haría falta ~5× para 60 fps. El 98 % del coste es el motor de YoYo, no la lógica del juego.
+2. **Ruta mixta** (**elegida el 30-11**): el **runner de Valdis** (nativo, 60 fps ✅ en Valdis) como motor y solo las 3955 funciones `gml_*`
+   traducidas desde el ejecutable de **Mac**, que conserva todos los nombres. Lógica ~2 % del frame → CPU estimada ⚠️ 2–6 ms + motor.
+   Prueba mínima en PC: 2 eventos sobre una capa YYC en C, **26/26 comprobaciones idénticas**; 99,9 % de las funciones traducibles.
+   Detalle: [RUTA_MIXTA.md](RUTA_MIXTA.md). Cifras de la ruta 1: [VIABILIDAD.md](VIABILIDAD.md).
+
+## Estado y siguientes pasos (01-12-2026, noche)
+
+Hecho: M1–M3 🖥️, M4 en `rmForest01` 🖥️ (idéntico salvo lo aleatorio), M5 ✅ (bosque recorrido en la Vita a 444 MHz: casi todas
+las salas a 60 pasos/s; `rmForest15` 55), menú TRUCOS/recorrido/modo dios ✅, paletas ✅, tablas `switch` de Mac (incluido el cofre) ✅.
+
+| Fase | Qué | Cómo se comprueba |
+|---|---|---|
+| **F1 Fallos de lógica en todo el juego** | Recorrido de las 273 salas en la Vita buscando `FALLO`/`FALTA` en el registro (el cofre solo salió jugando); revisar `rmWinterForest01/02_Create` | Registro sin FALLO, una línea por sala |
+| **F2 Fallos visuales** | Rayos amarillos/arrastre en `rmForest15` (solo Vita), Kaho rosa en las salas de nieve | Capturas de la Vita frente a PC |
+| **F3 Rendimiento resto de zonas** | Medir las zonas fuera del bosque; `rmForest15` 55 → 60 (`oPlayer/oMonkey_Draw` por `pal_swap_set`, `oMonkey_Step`, `oMain_Draw_77`), atajo de `oCentipedeLimb_Step` | `[recorrido]` a 60 pasos/s sin frames perdidos |
+| **F4 Fidelidad M4 ampliada** | Huella frente al original en salas con enemigos, jefes, guardar/cargar; mismo generador aleatorio | Huellas idénticas |
+| **F5 Jugable de principio a fin** | Suspender/reanudar, respaldo de partidas, opciones de escalado, sesión larga (memoria) | Partida a mano del usuario (7.x) |
+| **F6 Entrega personal** | LiveArea, VPK final, licencias | VPK instalado y respaldado |
+
+Del usuario: jugar y reportar en lista; overclock con PSVshell si se quiere medir a 500 MHz.
+
+## Qué falta (resumen, 30-11, histórico)
+
+### A. Ahora: ruta mixta (elegida el 30-11)
+
+| Punto | Estado |
+|---|---|
+| M1 Traducir y compilar todas las `gml_*` | 🖥️ 7906 funciones (1,54 M instrucciones) en 119 archivos; compilan sin errores en 13 min. Código: 103 MiB con `-O1` → ~45 MiB con `-Os` sin comprobaciones ⚠️; hay que reducirlo más en el traductor (SAVE/LOAD de registros, banderas) |
+| M2 Puente runner ↔ lógica | 🖥️ **El runner ejecuta la lógica traducida**: arranque completo, `rmInit` → `rmMenu`, se crea el menú y se dibuja el logo de Playism (sin fallos en 600 frames). Puente `runner/src/yyc.cpp` + ~150 integradas nuevas (`fn_momo.cpp`) |
+| M3 Título y primera sala en PC | 🖥️ Probado jugando (automático): menú → intro → `rmForest01` → `rmForest02`, carteles del tutorial, ataques, guardar y cargar. Pendiente: Kaho parada junto a un pilar en `rmForest02` con la partida automática (sin aclarar si es fallo) |
+| M5 Vita | ✅ **Funciona en la PCH-1101**: título, menú, controles y primera sala con Kaho, shaders y textos. ✅ Medido a 444 MHz: antes 35 ms/frame (14 fps en pantalla); **tras la optimización 1: lógica 4,5 + dibujo 7,5 = 12 ms/frame, 60 fps en pantalla** (rmForest01, visto en la consola). Siguiente: medir combate y otras salas; M4 comparación 1:1 |
+| M4 Huella frente al original | 🖥️ **Hecho en `rmForest01`** ([M4_HUELLA.md](M4_HUELLA.md)): el original de Linux sin modificar, trazado con ptrace, y nuestro runner con el mismo guion. Menú, intro y diálogos idénticos bit a bit (2410 frames, todas las variables del jugador); `x`, `y`, `image_index` y velocidades idénticos en los 5398 frames; solo difiere lo aleatorio (el juego siembra con la hora). 8 diferencias del motor corregidas (floats en la instancia, corte de paso y eventos con cambio de sala pendiente, alarmas, `xprevious`, ids). Falta: salas con enemigos, guardar/cargar, mismo generador aleatorio |
+| 2.11 Tablas `switch` de Mac | ⬜ ~11 funciones `gml_*` usan saltos por tabla con formato PIC de Mac: soportarlas en el traductor |
+| 2.1 Entorno para medir | 🖥️ Instalado (paquetes i386, Xvfb, valgrind con x86-32). El juego llega a la primera sala de juego en WSL |
+| 2.3 Instrucciones x86 por frame | 🖥️ Primera sala: 5,5–7,0 M del juego por frame (media 6,3 M) + ~1,05 M de libc/libm/libstdc++. Falta una sala con enemigos |
+| 2.4 Estimación en la Vita | ⚠️ ~62–79 ms por frame a 500 MHz solo en código traducido [CPU-bound]; objetivo 16,7 ms (60) / 33,3 ms (30) |
+| 2.5 Decisión | ⬜ **Del usuario**: optimizar la traducción, 30 fps, sustituir partes del motor por código nativo o parar |
+| 2.6 Función caliente | ⬜ Identificar 0x08b78d50 (motor, 1 de cada 2 frames, ~7 M instr. por llamada) emparejándola con el ejecutable de Mac, que tiene nombres |
+| 2.8 Lógica frente a motor | 🖥️ Coste propio de las 3955 funciones `gml_*`: ~2 % del frame; el resto es motor de YoYo. macOS también es YYC, pero con símbolos |
+| 2.9 Ruta mixta (estudio) | 🖥️ Inventario hecho: la lógica usa 263 funciones integradas (Valdis tiene 79, faltan 184) y ~100 ayudas del motor; hace falta una capa compatible con YYC. CPU estimada ⚠️ 2–6 ms + motor. Ver [RUTA_MIXTA.md](RUTA_MIXTA.md). **Prueba mínima: 2 eventos traducidos desde Mac sobre una capa YYC en C, 26/26 comprobaciones idénticas**; 99,9 % de las funciones `gml_*` traducibles tal cual |
+
+### B. Lo puede hacer Claude solo (PC + agente)
+
+| Punto | Qué |
+|---|---|
+| Ruta mixta: capa YYC | `RValue`, cadenas y arrays con contador, instancias con tabla virtual, `with`, llamadas legacy, 97 funciones del motor |
+| Ruta mixta: integradas | 184 funciones GML que el runner de Valdis no tiene (superficies y shaders incluidos, por `pal_swap`) |
+| Ruta mixta: runner | Copia del runner de Valdis en esta carpeta; despacho de eventos a funciones traducidas; leer `game.unx` |
+| 2.6 Función caliente (ruta 1) | Identificar `0x08b78d50` con los nombres de Mac (solo si se sigue con la traducción completa) |
+| 1.x / 3.x (ruta 1) | libc en el runtime, casos raros del traductor, traducción completa, capa de sistema (OpenGL, OpenAL, X11) |
+
+### C. Necesita al usuario
+
+| Punto | Qué hacer |
+|---|---|
+| 0.11 Frame objetivo | Elegir **30 o 60 fps** (recomendado 60, el ritmo original; con la ruta mixta parece alcanzable ⚠️) |
+| 6.1 Relojes | Subir a 500/222 MHz con PSVshell cuando haya algo que medir (calor y desgaste) |
+| 5.6 Filtro «Togsvik» | Pasar un enlace: no se encontró nada con ese nombre |
+| 7.x Pruebas a mano | Jugar y reportar en lista cuando sea jugable |
+
+### D. Ideas para después
+
+| Punto | Estado |
+|---|---|
+| 8.3 Menú de trucos con las herramientas de prueba | ⬜ (como en Valdis) |
+| 8.4 Pantalla completa con escalado no entero | ⬜ |
+
+### E. Riesgos abiertos
+
+| Riesgo | Por qué importa |
+|---|---|
+| CPU [CPU-bound] | **Medido**: ~6,3 M instrucciones x86 por frame en la primera sala → ~70 ms a 500 MHz con la traducción actual ⚠️. Sin optimizar no llega ni a 30 fps. Con la ruta mixta: ⚠️ 2–6 ms de lógica + motor nativo, sin medir en la Vita |
+| Fidelidad 1:1 (ruta mixta) | El motor de Valdis solo se validó con Valdis; Momodora puede depender de detalles de YoYo (orden de eventos, colisiones, `with`) |
+| Excepciones de C++ | 4556 llamadas a `_Unwind_Resume`. Hoy se omiten los bloques de error; si el juego lanza excepciones en uso normal, hay que emularlas |
+| Matemáticas de libm | `sinf`, `cosf`... de glibc y newlib pueden diferir en el último bit: hay que portar las de glibc para ser 1:1 |
+| Shaders | 9 GLSL ES de GameMaker: vitaGL los compila en la consola (necesita `libshacccg.suprx`) |
+| Publicación | El VPK lleva código derivado del juego: **solo uso personal**. Para compartir haría falta repartir el traductor y que cada uno genere el suyo desde su copia |
+
+---
+
+## 0. Verificado en la consola (vita-agent: instalar, lanzar, leer resultados)
+
+| # | Qué | Dato medido | Estado |
+|---|---|---|---|
+| 0.1 | Copia legal | Steam App 428550 (Windows buildid 7613706 y depot Linux 428552); firmas válidas, sin SteamStub | 🖥️ |
+| 0.2 | Motor | GameMaker Studio 1.x, bytecode 15, YYC; 273 salas, 815 objetos, vista 320×240 a 60 pasos/s | 🖥️ |
+| 0.3 | Recursos | 77 MiB de texturas RGBA, 15 MiB de audio incrustado + 38,5 MB de música, 9 shaders | 🖥️ |
+| 0.4 | Vita objetivo | PCH-1101 (dirección en `LOCAL_ESTE_PC.md`), agente con configuración propia; CapUnlocker, DMR, PSVshell y kubridge cargados | ✅ |
+| 0.5 | Prueba 1: 4 funciones aisladas | 20 000 casos, **0 diferencias de bytes** frente al x86 | ✅ |
+| 0.6 | Modo de la FPU | La Vita arranca con FPSCR 0x03000000 (FZ + DN): hay que quitarlo y no usar NEON en el código traducido | ✅ |
+| 0.7 | Coste de la traducción | ~5,6 ciclos por instrucción x86 a 333 MHz (sin optimizar, un núcleo) [CPU-bound] | ✅ |
+| 0.8 | Prueba 2: llamadas, memoria global, `double`, x87 | 3000 casos con 699 funciones: **841 válidos idénticos, 0 distintos**, igual que en PC (104 ms por caso, casi todo restaurar/comparar 5,9 MB) | ✅ |
+| 0.9 | Cobertura del traductor | 62,6 % de las instrucciones; 11 179 de 13 586 funciones | 🖥️ |
+| 0.10 | Memoria | Sin medir: aún no hay juego corriendo | ⬜ |
+| 0.11 | Frame objetivo | Sin elegir | ⬜ |
+
+---
+
+## 1. Traductor x86 → C · alcanzable: **todo el ejecutable traducible y compilado para la Vita**
+
+| # | Tarea | Estado | Notas |
+|---|---|---|---|
+| 1.1 | Funciones importadas en el runtime | ⬜ | Las que más bloquean: `new`/`delete`, `fmod`, `strlen`, `strcmp`, `memset`, `memcpy`, `lrint`, `floor`. Heap del invitado propio |
+| 1.2 | Llamadas a direcciones que no son inicio de función | ⬜ | 166 funciones; probablemente funciones que faltan en `.eh_frame` |
+| 1.3 | Operandos `data16` y de segmento | ⬜ | ~120 funciones |
+| 1.4 | Excepciones de C++ | ⬜ | Primero medir si se lanzan en uso normal (punto 2) |
+| 1.5 | TLS (`gs:`) y constructores estáticos | ⬜ | `.init_array` con ~4000 entradas: ejecutarlas al arrancar |
+| 1.6 | Banco de comparación con imports | ⬜ | El arnés nativo actual no tiene libc |
+| 1.7 | Traducción completa | ⬜ | 2,8 M instrucciones; vigilar tamaño del binario y tiempo de compilación (la prueba de 30 000 tardó 5 min) |
+| 1.8 | Optimizar el código generado | ⬜ | Quitar banderas muertas, comprobaciones de límites en modo publicación, registros en vez de pila |
+
+## 2. Coste por frame · alcanzable: **decisión con números (sí / 30 fps / no)**
+
+| # | Tarea | Estado | Notas |
+|---|---|---|---|
+| 2.1 | Entorno en WSL | 🖥️ | Instalado con `tools/wsl_instalar_medida.sh`. Juego copiado a `~/momo` con `steam_appid.txt` (método de Valve para desarrollo; Steam sigue sin abrirse y el juego continúa) |
+| 2.2 | Bibliotecas sustitutas | 🖥️ | `tools/stubs/`: OpenSSL 1.0 vacía, `libcurl` con `CURL_OPENSSL_3` (sin red) y `libXxf86vm` con un modo de 1280×720 (Xvfb no tiene VidMode y el juego se caía) |
+| 2.3 | Contar instrucciones por frame | 🖥️ | Ver tabla 2.3 abajo. `tools/medir_partida3.sh` (callgrind sin contar hasta la partida, OpenAL al backend `wave` → `/dev/null`) + `tools/cg_ventana.sh SEG` + `tools/cgventana.py`. Carga: ~17 000/frame; logo: ~1,05 M/frame |
+| 2.4 | Estimar fps en la Vita | ⚠️ | Primera sala, 500 MHz, traducción sin optimizar: **~70 ms por frame (62–79)** [CPU-bound] solo en código traducido, ≈ 14 fps. Sin contar libc nativa (~1 M instr. x86 → ~2–4 ms ⚠️) ni el coste de CPU de vitaGL |
+| 2.5 | Decidir | ⬜ | Pendiente del usuario. Para 60 fps hace falta ~5× menos coste; para 30 fps ~2,3× |
+| 2.6 | Identificar la función caliente | ⬜ | `0x08b78d50` (llamada desde `0x08b81850` ← `0x08b3fc8b`): 22 % del coste propio, ~60 % con lo que llama; 90 llamadas en 182 frames. Sin nombre `gml_*` cerca: probablemente del motor |
+| 2.7 | Sala con enemigos y combate | ⬜ | La primera sala es tutorial; falta medir una sala más cargada |
+
+### 2.3 Medido en la primera sala de juego (🖥️ WSL, 30-11)
+
+Confirmado con capturas (mosaico de la ventana de 960×720: marcador, Kaho, tutorial «Left/Right/Up/Down: Movement»). Tres tramos
+de 300 s con el recuento activado; frames = llamadas a `glXSwapBuffers` del hilo principal (= pasos del juego).
+
+| Tramo | Frames | Ejecutable por frame | libc/libm/libstdc++ por frame | Vita 500 MHz (× 5,6 ciclos) ⚠️ | Vita 333 MHz ⚠️ |
+|---|---|---|---|---|---|
+| 1 | 182 | 5,55 M | 0,84 M | 62 ms | 93 ms |
+| 2 | 96 | 6,72 M | 1,13 M | 75 ms | 113 ms |
+| 3 | 128 | 7,02 M | 1,29 M | 79 ms | 118 ms |
+| **Media** | 406 | **6,29 M** | **1,05 M** | **70 ms** | **106 ms** |
+
+- Concentración: 8 funciones = 62 % del coste propio del ejecutable; 30 funciones = 80 %. Las más llamadas son accesores diminutos
+  (`0x0890dd70` 49 000 llamadas por frame), típicos de código sin optimizar: inlining y registros en vez de pila (1.8) los abaratan mucho.
+- `0x08b78d50` con lo que llama: ~3,4 M de los 5,5 M por frame del tramo 1. Si se reescribe en nativo o se optimiza, el resto queda en ~2,1 M (~24 ms ⚠️).
+- Otros hilos (en la Vita irían a otros núcleos): música Ogg Vorbis dentro del ejecutable, ~15,7 M instr. x86 por segundo real
+  (traducida ≈ 18 % de un núcleo a 500 MHz ⚠️; mejor con un decodificador nativo); mezclador de OpenAL (se sustituye).
+- Error del entorno corregido: sin dispositivo de audio los hilos de música reintentaban en bucle y el hilo principal casi no avanzaba.
+
+## 3. Capa de sistema (lo que el juego pide a Linux) · alcanzable: **el juego arranca en la Vita**
+
+| # | Tarea | Estado | Notas |
+|---|---|---|---|
+| 3.1 | libc, pthread, archivos | ⬜ | Rutas a `ux0:data/momodora/`; lectura con `sceIoRead` en bloques grandes |
+| 3.2 | OpenGL → vitaGL | ⬜ | 101 funciones `gl*` (fijas clásicas + shaders + framebuffers, todas en vitaGL) y 9 `glX*`; contexto a 960×544 |
+| 3.3 | OpenAL → audio | ⬜ | 37 funciones `al*`/`alc*`; mezclador sin bloqueos, < 1 ms por frame, música `.oggx` en streaming |
+| 3.4 | X11, Xrandr, Xxf86vm | ⬜ | 64 funciones `X*`; sustitutos; teclado → mando (A saltar, S cuerpo a cuerpo, D distancia, Q rodar, W objeto, E cambiar, Tab mapa, Mayús menú) |
+| 3.5 | Steam, curl, ssl | ⬜ | Sustitutos (sin logros ni red) |
+| 3.6 | Datos del juego | ⬜ | `game.unx` y música desde la copia del usuario; comprobar huella |
+
+## 4. Primer arranque · alcanzable: **pantalla de título en la Vita, con captura**
+
+| # | Tarea | Estado | Notas |
+|---|---|---|---|
+| 4.1 | Constructores y arranque del motor | ⬜ | |
+| 4.2 | Carga de `game.unx` | ⬜ | Medir tiempo y pico de RAM |
+| 4.3 | Título visible | ⬜ | Captura con el agente |
+
+## 5. Jugable · alcanzable: **una partida de principio a fin**
+
+| # | Tarea | Estado | Notas |
+|---|---|---|---|
+| 5.1 | Controles | ⬜ | Mapeo de botones; pantalla táctil opcional |
+| 5.2 | Escalado 320×240 → 960×544 | ⬜ | 2× exacto (640×480) o 725×544 lleno; elegible en opciones |
+| 5.3 | Guardar y cargar | ⬜ | Partidas en `ux0:data`; respaldo antes de cada instalación |
+| 5.4 | Audio y música | ⬜ | |
+| 5.5 | Shaders | ⬜ | Precisión `lowp`/`mediump`/`highp` según uso |
+| 5.6 | Filtro «Togsvik» | ⬜ | Solo cuando se sepa qué es y si encaja en la GPU por teselas |
+| 5.7 | Suspender y reanudar | ⬜ | |
+
+## 6. Rendimiento · alcanzable: **frame bloqueado en el objetivo elegido**
+
+| # | Tarea | Estado | Notas |
+|---|---|---|---|
+| 6.1 | Relojes 500/222 MHz | ⬜ | Los sube el usuario con PSVshell (calor y desgaste) |
+| 6.2 | Núcleos | ⬜ | La lógica del juego es de un hilo; audio, carga y E/S a otros núcleos; informar carga por núcleo |
+| 6.3 | Memoria | ⬜ | < 381 MiB de RAM (DMR) y < 112 MiB de VRAM, informado en cada build |
+| 6.4 | Bloqueo del frame | ⬜ | Por vcount, sin ritmos intermedios |
+| 6.5 | Delta time | ⬜ | El juego va por pasos fijos a 60: comprobar qué pasa si se dibuja a 30 |
+| 6.6 | Registro con causa | ⬜ | `[CPU-bound]`, `[GPU-bound]`, `[RAM-bound]`... en cada línea de rendimiento |
+
+## 7. Pruebas · alcanzable: **todo el juego recorrido sin fallos ni lentitud**
+
+| # | Tarea | Estado | Notas |
+|---|---|---|---|
+| 7.1 | Huellas deterministas | ⬜ | Original x86 frente a traducción con la misma entrada |
+| 7.2 | Recorrido de las 273 salas | ⬜ | Una línea por sala con fps y memoria |
+| 7.3 | Sesión larga (≥ 60 min) | ⬜ | Fugas de memoria |
+| 7.4 | Campaña a mano | ⬜ | Usuario: reportar en lista (7.x.1, 7.x.2…) |
+
+## 8. Entrega · alcanzable: **VPK personal instalado y respaldado**
+
+| # | Tarea | Estado | Notas |
+|---|---|---|---|
+| 8.1 | VPK personal | ⬜ | Lleva código derivado: **no se comparte** |
+| 8.2 | LiveArea | ⬜ | PNG de 8 bits con paleta (ver guía común) |
+| 8.3 | Menú de trucos | ⬜ | Con las herramientas de prueba |
+| 8.4 | Licencias | ⬜ | vitaGL (LGPL/GPL) y lo que se use, antes de cualquier reparto |
