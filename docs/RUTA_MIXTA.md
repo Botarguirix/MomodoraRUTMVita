@@ -510,3 +510,14 @@ la misma huella del jugador en `rmForest01`, salvo lo aleatorio. Se corrigieron 
   CPU en el que la fase GUI tarda ~8.5 ms (de media 0.3): una espera (buffer de pantalla / GPU), no trabajo. Se probo a cronometrar
   `glDrawArrays` y los cambios de destino para descontar esa espera: no esta ahi (siempre 0) y cronometrar cada llamada con
   `std::chrono` en la Vita subio el dibujo de `rmCourtyard` de 9.8 a 11.2 ms (49 % de frames perdidos). Descartado y revertido.
+
+## Rendimiento: wisps de rmChurch12 (02-12-2026, tarde)
+- Recorridos de prueba en la Vita: solo `rmChurch12` (la de los cuadros, la que mas se ralentiza) y `rmCourtyard`; nunca `rmCells18`.
+- Perfil (`yycperfil`) en `rmChurch12`: `oEnemyWisp_Draw_0` 4.6 ms/frame (~40 instancias), muy por delante de `oEnemyCurse_Step_0` (1.5).
+  Atajo nuevo (fuera del repositorio): `image_xscale = self[13]`, dos `draw_sprite_ext` (el segundo desplazado por
+  `floor(random(m) - m/2)` con `m = min(self[724], self[3])`, las mismas integradas `random` y `floor` en el mismo orden) y
+  `debugDraw`, que solo dibuja con `global[177] > 0.5` (entonces la traducida). Capturas con `--det 7` identicas con y sin el atajo.
+- **Vita (segunda)**, `rmChurch12` 600 frames: perdidos **23.3 -> 1.7 %**, dibujo 9.0 -> 7.6 ms, 60 pasos/s (la medida de antes llevaba
+  `profdibujo` y `frameslentos` activos, que cuestan algo).
+- `vita-elf-create` volvio a caerse (0xC0000374) con el atajo nuevo, con las mismas 0x6d58 entradas `.ARM.exidx`: depende de la
+  disposicion. Resuelto subiendo `vs_pad_probe` (sin AOT) de 28672 a 32768.
