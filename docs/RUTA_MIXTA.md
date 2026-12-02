@@ -530,3 +530,14 @@ la misma huella del jugador en `rmForest01`, salvo lo aleatorio. Se corrigieron 
 - **Vita (segunda)**, `rmCourtyard` 600 frames sin perfiladores: 0 % perdidos, CPU 12.6 ms de media (max 14.1), dibujo 8.7 ms.
   La medida anterior (7 %) llevaba `yycperfil` activo; la ultima limpia (p23, 400 frames) ya daba 0 % con 13.7/14.8 ms: la mejora
   real es ~1 ms de margen, no la caida de perdidos.
+
+## Rendimiento: recorrido amplio y prensas de rmChurch14 (02-12-2026, tarde)
+- Recorrido de 187 salas en la Vita (300 frames cada una), sin las 40 con jefe, disparador de jefe o puerta de niebla (detectadas en
+  PC por los objetos de cada sala; los efectos con "Boss" en el nombre no cuentan). Sin fallos. Unica sala lenta de verdad:
+  `rmChurch14` (54 pasos/s, logica 14.8 ms). 19 salas pierden 16-21 % de frames con solo 8-10 ms de CPU (muchas con niebla a pantalla
+  completa): pendiente, no es logica.
+- `rmChurch14`: `oPress_Step_0` x26 seguia en 14.6 ms con el atajo del bucle de `collision_line`. Mejora del atajo (fuera del
+  repositorio): las dos salidas del bucle (romper, sonar) exigen la condicion C (`self[723] == 0` y `self[288]` impar); sin C el
+  bucle siempre llega a la ultima vuelta y solo cuenta su primera `collision_line`, asi que se salta alli directamente (1 prueba en
+  vez de ~480). Capturas con `--det 7` identicas a la traducida sin atajo (`VS_SINATAJO=oPress`).
+- **Vita (segunda)**, `rmChurch14` 600 frames: **54 -> 60 pasos/s**, perdidos 50 -> 0.3 %, logica 14.8 -> 9.1 ms.
