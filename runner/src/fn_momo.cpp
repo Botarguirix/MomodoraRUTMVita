@@ -4,6 +4,7 @@
 #include "gfx.h"
 #include "audio.h"
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <cstring>
 #include <ctime>
@@ -110,7 +111,22 @@ VS_FN(file_text_write_string) { TextFile* t = tf(a[0]); if (t) t->out += a[1].to
 // ------------------------------------------------------------------ ds_list / ds_map / ds_queue / ds_grid
 static std::vector<Value>* L(Game& g, const Value& v) { int i = v.ival(); return i >= 0 && i < (int)g.dsLists.size() ? g.dsLists[i].get() : nullptr; }
 static std::map<std::string, Value>* M(Game& g, const Value& v) { int i = v.ival(); return i >= 0 && i < (int)g.dsMaps.size() ? g.dsMaps[i].get() : nullptr; }
-VS_FN(ds_list_create) { g.dsLists.push_back(std::make_unique<std::vector<Value>>()); return Value((double)(g.dsLists.size() - 1)); }
+// GMS reutiliza el indice libre mas bajo al crear una estructura; antes solo creciamos (pal_swap_set crea y destruye una lista en
+// cada llamada: el vector crecia sin limite durante la partida). Al reutilizar un indice se borran las marcas de anidado viejas.
+static std::map<std::pair<int, std::string>, char> gMapMark; static std::map<std::pair<int, int>, char> gListMark;
+template <class V> static int dsSlot(V& vec) {
+    for (size_t i = 0; i < vec.size(); i++) if (!vec[i]) { vec[i] = std::make_unique<typename V::value_type::element_type>(); return (int)i; }
+    vec.push_back(std::make_unique<typename V::value_type::element_type>()); return (int)vec.size() - 1;
+}
+static int newList(Game& g) {
+    int id = dsSlot(g.dsLists);
+    gListMark.erase(gListMark.lower_bound({id, INT_MIN}), gListMark.lower_bound({id + 1, INT_MIN})); return id;
+}
+static int newMap(Game& g) {
+    int id = dsSlot(g.dsMaps);
+    gMapMark.erase(gMapMark.lower_bound({id, std::string()}), gMapMark.lower_bound({id + 1, std::string()})); return id;
+}
+VS_FN(ds_list_create) { return Value((double)newList(g)); }
 VS_FN(ds_list_add) { auto* l = L(g, a[0]); if (l) for (int k = 1; k < n; k++) l->push_back(a[k]); return Value(); }
 VS_FN(ds_list_clear) { auto* l = L(g, a[0]); if (l) l->clear(); return Value(); }
 VS_FN(ds_list_copy) { auto* d = L(g, a[0]); auto* s = L(g, a[1]); if (d && s) *d = *s; return Value(); }
@@ -121,10 +137,9 @@ static bool sameVal(const Value& x, const Value& y) {
 }
 VS_FN(ds_list_find_index) { auto* l = L(g, a[0]); if (l) for (size_t k = 0; k < l->size(); k++) if (sameVal((*l)[k], a[1])) return Value((double)k); return Value(-1.0); }
 VS_FN(ds_list_replace) { auto* l = L(g, a[0]); int k = a[1].ival(); if (l && k >= 0 && k < (int)l->size()) (*l)[k] = a[2]; return Value(); }
-// marcas de anidado (GMS: ds_map_add_list / ds_map_add_map / ds_list_mark_as_map): las usa json_encode
-static std::map<std::pair<int, std::string>, char> gMapMark; static std::map<std::pair<int, int>, char> gListMark;
+// marcas de anidado (GMS: ds_map_add_list / ds_map_add_map / ds_list_mark_as_map): las usa json_encode (gMapMark/gListMark, arriba)
 VS_FN(ds_list_mark_as_map) { gListMark[{a[0].ival(), a[1].ival()}] = 'm'; return Value(); }
-VS_FN(ds_map_create) { g.dsMaps.push_back(std::make_unique<std::map<std::string, Value>>()); return Value((double)(g.dsMaps.size() - 1)); }
+VS_FN(ds_map_create) { return Value((double)newMap(g)); }
 VS_FN(ds_map_add) { auto* m = M(g, a[0]); if (m) m->emplace(a[1].toString(), a[2]); return Value(); }
 VS_FN(ds_map_add_list) { auto* m = M(g, a[0]); if (m && m->emplace(a[1].toString(), a[2]).second) gMapMark[{a[0].ival(), a[1].toString()}] = 'l'; return Value(); }
 VS_FN(ds_map_add_map) { auto* m = M(g, a[0]); if (m && m->emplace(a[1].toString(), a[2]).second) gMapMark[{a[0].ival(), a[1].toString()}] = 'm'; return Value(); }
@@ -141,7 +156,7 @@ VS_FN(ds_queue_size) { auto* q = Q(a[0]); return Value(q ? (double)q->size() : 0
 struct Grid { int w = 0, h = 0; std::vector<Value> v; Value& at(int x, int y) { return v[(size_t)y * w + x]; } bool in(int x, int y) const { return x >= 0 && y >= 0 && x < w && y < h; } };
 static std::vector<std::unique_ptr<Grid>> gG;
 static Grid* GR(const Value& v) { int i = v.ival(); return i >= 0 && i < (int)gG.size() ? gG[i].get() : nullptr; }
-VS_FN(ds_grid_create) { auto gr = std::make_unique<Grid>(); gr->w = std::max(0, a[0].ival()); gr->h = std::max(0, a[1].ival()); gr->v.assign((size_t)gr->w * gr->h, Value(0.0)); gG.push_back(std::move(gr)); return Value((double)(gG.size() - 1)); }
+VS_FN(ds_grid_create) { auto gr = std::make_unique<Grid>(); gr->w = std::max(0, a[0].ival()); gr->h = std::max(0, a[1].ival()); gr->v.assign((size_t)gr->w * gr->h, Value(0.0)); int id = dsSlot(gG); gG[id] = std::move(gr); return Value((double)id); }
 VS_FN(ds_grid_destroy) { int i = a[0].ival(); if (i >= 0 && i < (int)gG.size()) gG[i].reset(); return Value(); }
 VS_FN(ds_grid_width) { auto* gr = GR(a[0]); return Value(gr ? (double)gr->w : 0.0); }
 VS_FN(ds_grid_height) { auto* gr = GR(a[0]); return Value(gr ? (double)gr->h : 0.0); }
@@ -241,7 +256,7 @@ static bool jparse(Game& g, JP& p, Value& out, char& mark) {
     p.ws(); mark = 0; if (p.i >= p.s.size()) return false;
     char c = p.s[p.i];
     if (c == '{') {
-        p.i++; g.dsMaps.push_back(std::make_unique<std::map<std::string, Value>>()); int id = (int)g.dsMaps.size() - 1;
+        p.i++; int id = newMap(g);
         p.ws(); if (p.i < p.s.size() && p.s[p.i] == '}') { p.i++; out = Value((double)id); mark = 'm'; return true; }
         for (;;) {
             p.ws(); std::string k; if (!jstring(p, k)) return false; p.ws();
@@ -254,7 +269,7 @@ static bool jparse(Game& g, JP& p, Value& out, char& mark) {
         out = Value((double)id); mark = 'm'; return true;
     }
     if (c == '[') {
-        p.i++; g.dsLists.push_back(std::make_unique<std::vector<Value>>()); int id = (int)g.dsLists.size() - 1;
+        p.i++; int id = newList(g);
         p.ws(); if (p.i < p.s.size() && p.s[p.i] == ']') { p.i++; out = Value((double)id); mark = 'l'; return true; }
         for (;;) {
             Value v; char mk; if (!jparse(g, p, v, mk)) return false;
@@ -276,7 +291,7 @@ VS_FN(json_decode) {
     std::string s = a[0].toString(); JP p{s}; Value v; char mk;
     if (!jparse(g, p, v, mk)) { g.warnOnce("json_decode: texto no valido"); return Value(-1.0); }
     if (mk == 'm') return v;
-    g.dsMaps.push_back(std::make_unique<std::map<std::string, Value>>()); int id = (int)g.dsMaps.size() - 1;
+    int id = newMap(g);
     (*g.dsMaps[id])["default"] = v; if (mk) gMapMark[{id, "default"}] = mk;
     return Value((double)id);
 }

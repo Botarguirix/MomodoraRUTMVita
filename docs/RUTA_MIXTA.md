@@ -441,3 +441,22 @@ la misma huella del jugador en `rmForest01`, salvo lo aleatorio. Se corrigieron 
 - Lo que queda en `rmChurch12/13`, `rmCells18`: `oCurseSkull_Draw`, `oExplosiveBarrel_Draw`, `oJumpPad_Draw`, `oEnemyWisp_Draw`, ~0.8 ms
   por instancia en la Vita. Todos llaman a `pal_swap_set` (1804 instrucciones: listas, cuadriculas, `shader_set_uniform_f`), que sigue
   sin atajo por el riesgo; es el siguiente candidato grande.
+
+## Rendimiento: pal_swap_set, uniformes repetidos e indices de listas (02-12-2026, tarde)
+- `gml_Script_pal_swap_set` (cambio de paleta de Kaho, enemigos, barriles, saltadores...) es un script traducido que se llama
+  directamente desde 34 funciones. Nueva infraestructura en `yyc.cpp`: se envuelve en el enlazado (`-Wl,--wrap=F_ca757`, como los
+  del modo sin golpes) y un atajo del juego puede atender la llamada (`gHookCa757`); si no la atiende, la traducida.
+- Atajo (en `atajos_juego.inc`, fuera del repositorio): el caso normal con las mismas integradas en el mismo orden (`shader_set` y
+  ~40 `shader_set_uniform_f` por instancia). Antes de tocar nada comprueba tipos, listas, shader compilado y que la instancia no tenga
+  cambios propios en la cuadricula de colores; si algo no cuadra, la traducida entera. En los recorridos de PC atiende el 100 % de
+  las llamadas (4201 de 4201 en `rmChurch12`). Capturas con `--det 7` identicas bit a bit con y sin el atajo
+  (`VS_SINATAJO=pal_swap_set`) en `rmChurch12`, `rmCells18` y `rmChurch13`.
+- `ds_list_create`, `ds_map_create`, `ds_grid_create` (y `json_decode`) reutilizan el indice libre mas bajo, como GMS. Antes el vector
+  solo crecia: `pal_swap_set` crea y destruye una lista en cada llamada (~10 por frame), asi que el vector crecia sin limite durante
+  la partida. Al reutilizar un indice se borran sus marcas de anidado viejas (`json_encode`).
+- `gfx::shaderUniformF`: si el uniforme del programa ya tiene ese valor, no se vacia el lote ni se llama a GL. Casi siempre son los
+  mismos colores, y cada uniforme cortaba el lote de sprites.
+- **Vita (segunda)**, mismo recorrido de 400 frames por sala, antes -> despues:
+  `rmChurch12` 44 -> **60 pasos/s** (dibujo 15.4 -> 7.5 ms, perdidos 87 -> 1.5 %), `rmCells18` 40 -> **49** (dibujo 18.4 -> 14.4 ms),
+  `rmChurch13` 52 -> **60** (0 perdidos), `rmCourtyard` 60 (perdidos 38 -> **0 %**).
+- Pendiente: `rmCells18` (dibujo 14.4 ms, 75 % de frames perdidos).

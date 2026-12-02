@@ -766,6 +766,19 @@ extern "C" void __real_F_beb00(CPU* c); extern "C" void __real_F_bc6e3(CPU* c);
 static void scriptVacio(CPU* c) { uint32_t res = LD32(c->r[4] + 4 + 4 * 2); c->r[0] = res; c->r[4] += 4; }   // return sin valor
 extern "C" void __wrap_F_beb00(CPU* c) { if (gYycSinGolpes) scriptVacio(c); else __real_F_beb00(c); }
 extern "C" void __wrap_F_bc6e3(CPU* c) { if (gYycSinGolpes) scriptVacio(c); else __real_F_bc6e3(c); }
+// Scripts traducidos que se llaman directamente (sin pasar por el puente) y que un atajo del juego puede sustituir: se envuelven en el
+// enlazado igual que los de arriba y, si el atajo atiende la llamada (true), se vuelve sin llamar a la traducida. Sin atajo, la traducida.
+// F_ca757: el script de cambio de paleta de los personajes (~40 uniformes por instancia y frame).
+typedef bool (*ScriptHook)(Instance* self, Instance* other, uint32_t res, int argc, uint32_t args);
+static ScriptHook gHookCa757 = nullptr;
+extern "C" void __real_F_ca757(CPU* c);
+extern "C" void __wrap_F_ca757(CPU* c) {
+    if (gHookCa757) {
+        uint32_t sp = c->r[4], res = LD32(sp + 12), args = LD32(sp + 20); int argc = (int)LD32(sp + 16);
+        if (gHookCa757(hostOf(LD32(sp + 4)), hostOf(LD32(sp + 8)), res, argc, args)) { c->r[0] = res; c->r[4] += 4; return; }
+    }
+    __real_F_ca757(c);
+}
 static std::unordered_map<std::string, int> gUserVarSlot;   // nombre de variable de usuario -> casilla
 typedef bool (*NativeFn)(Instance* self, Instance* other);
 static std::vector<NativeFn> gNative;

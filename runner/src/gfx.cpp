@@ -1081,6 +1081,16 @@ int shaderUniform(int idx, const std::string& name) {
 }
 void shaderUniformF(int loc, const float* v, int n) {
     if (loc < 0 || gProg < 0) return;
+    // el valor de un uniforme es estado del programa: si ya tiene ese valor, ni se vacia el lote ni se llama a GL (pal_swap_set
+    // fija ~40 uniformes por instancia y frame, casi siempre los mismos: sin esto cada uno cortaba el lote de sprites)
+    {
+        struct U { float v[4]; int n; };
+        static std::vector<std::unordered_map<int, U>> last;
+        if ((int)last.size() <= gProg) last.resize(gProg + 1);
+        U& u = last[gProg][loc]; int m = std::max(0, std::min(4, n));
+        if (u.n == m + 1 && !std::memcmp(u.v, v, sizeof(float) * m)) return;
+        u.n = m + 1; std::memcpy(u.v, v, sizeof(float) * m);
+    }
     flush();
     if (gGfxCheck && gGfxAvisos < 40) for (int k = 0; k < n; k++) if (!std::isfinite(v[k]) || std::fabs(v[k]) > 1e6f) { gGfxAvisos++; gfxLog("[gfxraro] uniforme %d prog %d = %g (frame %d)\n", loc, gProg, v[k], (int)gFrame); break; }
     if (n == 1) glUniform1fv(loc, 1, v); else if (n == 2) glUniform2fv(loc, 1, v); else if (n == 3) glUniform3fv(loc, 1, v); else glUniform4fv(loc, 1, v);

@@ -74,7 +74,7 @@ if(VITA)
     # el runtime registra las funciones con constructores estaticos: no descartar objetos
     target_compile_options(vsvita PRIVATE -O3 -Wall -Wno-unused-function -fno-fast-math -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables)   # sin tablas de desenrollado: vita-elf-create (SDK 2026-08) se cae con mas de ~4958 entradas .ARM.exidx
     # modo pruebas sin golpes: playerHit/playerHurt pasan por yyc.cpp (__wrap_), que con el modo dios no hacen nada
-    target_link_options(vsvita PRIVATE -Wl,--wrap=F_beb00 -Wl,--wrap=F_bc6e3)
+    target_link_options(vsvita PRIVATE -Wl,--wrap=F_beb00 -Wl,--wrap=F_bc6e3 -Wl,--wrap=F_ca757)
     target_link_libraries(vsvita PRIVATE momogml
         vitaGL vitashark SceShaccCgExt mathneon taihen_stub SceShaccCg_stub
         vorbisfile vorbis ogg z
@@ -93,7 +93,7 @@ elseif(NOT VS_TOOLS_ONLY)
     target_include_directories(vsrunner PRIVATE src ${SDL2_INCLUDE_DIRS} ${MOMO_XLRT_DIR})
     target_compile_options(vsrunner PRIVATE -O2 -Wall -Wno-unused-function -fno-fast-math)
     target_link_libraries(vsrunner PRIVATE ${SDL2_LIBRARIES} OpenGL::GL vorbisfile vorbis ogg z ${MOMO_GML_LIB})
-    target_link_options(vsrunner PRIVATE -Wl,--wrap=F_beb00 -Wl,--wrap=F_bc6e3)   # modo pruebas sin golpes (yyc.cpp)
+    target_link_options(vsrunner PRIVATE -Wl,--wrap=F_beb00 -Wl,--wrap=F_bc6e3 -Wl,--wrap=F_ca757)   # modo pruebas sin golpes (yyc.cpp)
     if(WIN32)
         target_link_libraries(vsrunner PRIVATE winmm)
     endif()
