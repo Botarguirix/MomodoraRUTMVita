@@ -1,6 +1,6 @@
 # Momodora: Reverie Under the Moonlight PSVITA — Roadmap (lo que falta)
 
-Actualizado: 2026-11-30 (día 1: viabilidad; dos pruebas de traducción ✅ en la Vita; coste por frame medido: traducir todo daría ~14 fps;
+Actualizado: 2026-12-02 (tarde; ver «Estado y siguientes pasos (02-12-2026)»). Antes, 2026-11-30 (día 1: viabilidad; dos pruebas de traducción ✅ en la Vita; coste por frame medido: traducir todo daría ~14 fps;
 la build de Mac trae nombres; **ruta mixta (motor de Valdis + lógica traducida) probada en PC con éxito**; decisión pendiente del usuario)
 
 Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendiente · 🔶 avanzado, pero queda algo · ⚠️ estimación sin medir
@@ -15,6 +15,16 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
    traducidas desde el ejecutable de **Mac**, que conserva todos los nombres. Lógica ~2 % del frame → CPU estimada ⚠️ 2–6 ms + motor.
    Prueba mínima en PC: 2 eventos sobre una capa YYC en C, **26/26 comprobaciones idénticas**; 99,9 % de las funciones traducibles.
    Detalle: [RUTA_MIXTA.md](RUTA_MIXTA.md). Cifras de la ruta 1: [VIABILIDAD.md](VIABILIDAD.md).
+
+## Estado y siguientes pasos (02-12-2026, tarde)
+
+- **F1 ✅ (sin jefes):** recorrido de 187 salas (las 40 con jefe, disparador de jefe o niebla se excluyen a propósito) en la Vita, sin fallos.
+- **F3 en curso:** resueltas `rmChurch12` (23 % → 1.7 % perdidos), `rmCourtyard` (0 %) y `rmChurch14` (100 % → 0.3 %, 46 → 60 pasos/s) con
+  atajos nativos (fuera del repositorio). **Falta:** ~19 salas (`rmCity01/02/10B/11/16B/21/22`, `rmGarden02`, `rmForest18`...) con 16–21 % de
+  frames perdidos y solo 8–10 ms de CPU. Es espera a la GPU (~10 ms; el relleno de quads es solo ~2,5 pantallas). Causa sin resolver.
+- **Siguiente:** (1) medir el Post Draw de `oMain` activado/desactivado en `rmCity01`; (2) repetir el recorrido amplio con el VPK limpio y
+  dejar la tabla antes/después; (3) jugar a mano y reportar (F5); (4) las salas con jefe, solo si el usuario lo pide y con copia de la partida.
+- **Regla:** no entrar en salas de jefe en los recorridos de la Vita.
 
 ## Estado y siguientes pasos (01-12-2026, noche)
 
