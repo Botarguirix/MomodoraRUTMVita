@@ -23,7 +23,7 @@ las salas a 60 pasos/s; `rmForest15` 55), menú TRUCOS/recorrido/modo dios ✅, 
 
 | Fase | Qué | Cómo se comprueba |
 |---|---|---|
-| **F1 Fallos de lógica en todo el juego** | Recorrido de las 273 salas en la Vita buscando `FALLO`/`FALTA` en el registro (el cofre solo salió jugando); revisar `rmWinterForest01/02_Create` | Registro sin FALLO, una línea por sala |
+| **F1 Fallos de lógica en todo el juego** | Recorrido de las 273 salas en la Vita buscando `FALLO`/`FALTA` en el registro (el cofre solo salió jugando); revisar `rmWinterForest01/02_Create` | Registro sin FALLO, una línea por sala. **02-12:** PC 243 salas 0 FALLO; Vita 183 salas seguidas (48 → rmCastle25) 0 FALLO tras arreglar el cuelgue de GPU por framebuffers; faltan las salas 184-194 y las 0-47 de un tirón |
 | **F2 Fallos visuales** | Rayos amarillos/arrastre en `rmForest15` (solo Vita), Kaho rosa en las salas de nieve | Capturas de la Vita frente a PC |
 | **F3 Rendimiento resto de zonas** | Medir las zonas fuera del bosque; `rmForest15` 55 → 60 (`oPlayer/oMonkey_Draw` por `pal_swap_set`, `oMonkey_Step`, `oMain_Draw_77`), atajo de `oCentipedeLimb_Step` | `[recorrido]` a 60 pasos/s sin frames perdidos |
 | **F4 Fidelidad M4 ampliada** | Huella frente al original en salas con enemigos, jefes, guardar/cargar; mismo generador aleatorio | Huellas idénticas |

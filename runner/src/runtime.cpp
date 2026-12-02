@@ -306,6 +306,14 @@ static void gpuDbgWrite(Game& g, const char* s) {
     std::string p = g.saveDir + "/gpudebug.log";
     if (FILE* f = std::fopen(p.c_str(), "a")) { std::fputs(s, f); std::fflush(f); std::fclose(f); }
 }
+bool gpuDbgActive() { return gGpuDebug && gGame && gGame->frame >= gGpuDbgUntil - gGpuDebug && gGame->frame < gGpuDbgUntil; }
+// los 2 primeros frames de la ventana: se anotan TODAS las integradas (tambien las del paso y de la entrada a la sala)
+bool gpuDbgEarly() { return gpuDbgActive() && gGame->frame < gGpuDbgUntil - gGpuDebug + 2; }
+void gpuDbgMark(const char* what) {
+    if (!gpuDbgActive()) return;
+    char b[200]; std::snprintf(b, sizeof b, "  [%s] espera gpu...\n", what); gpuDbgWrite(*gGame, b);
+    gfx::finishGpu(); gpuDbgWrite(*gGame, "  [ok]\n");
+}
 // cada integrada llamada dentro de un Draw anotado (yyc.cpp callBuiltin): nombre y argumentos antes, "ok" tras glFinish
 void gpuDbgCall(const std::string& name, const Value* a, int n, bool after) {
     if (!gGame) return;
@@ -888,8 +896,10 @@ extern uint64_t gTileEpoch; // fn_core.cpp: indices de tiles
 void watchDump(Game& g);   // vm.cpp: desglose de los frames vigilados
 int gRoomLoads = 0;   // salas cargadas desde cero (Masterquest: cada carga se multiplica una vez)
 
+void gpuDbgMark(const char* what);
 void Game::gotoRoom(int r, bool first) {
-    if (gGpuDebug && (gGpuDbgRoom.empty() || gGpuDbgRoom == d.rooms[r].name)) { gGpuDbgUntil = frame + gGpuDebug; char b[160]; std::snprintf(b, sizeof b, "== sala %s (frame %d)\n", d.rooms[r].name.c_str(), frame); gpuDbgWrite(*this, b); }
+    if (gGpuDebug && (gGpuDbgRoom.empty() || gGpuDbgRoom == d.rooms[r].name)) { gGpuDbgUntil = frame + gGpuDebug; char b[160]; std::snprintf(b, sizeof b, "== sala %s (frame %d)\n", d.rooms[r].name.c_str(), frame); gpuDbgWrite(*this, b);
+        gfx::finishGpu(); gpuDbgWrite(*this, "  [cambio de sala: gpu ok]\n"); }
     stepGridsReset();
     if (r < 0 || r >= (int)d.rooms.size()) { warnOnce("room invalida " + std::to_string(r)); return; }
     gSlowFnWatch = perfVerbose ? 2 : 0;   // desglose por funcion/script: solo con save/perfverbose (cronometrar cuesta)
@@ -917,6 +927,7 @@ void Game::gotoRoom(int r, bool first) {
             for (auto& p : insts) if (p->alive && !p->persistent) { p->alive = false; }
         }
         purgeDead();
+        gpuDbgMark("fin de la sala anterior");
     }
     tB = tC = tD = profNow();
     logf("[room] %s -> %s (frame %d)\n", room >= 0 ? d.rooms[room].name.c_str() : "-", d.rooms[r].name.c_str(), frame);
@@ -980,6 +991,7 @@ void Game::gotoRoom(int r, bool first) {
         fireEvent(i, EV_CREATE, 0);
         if (code >= 0 && i->alive) { Ctx c{i, i}; call(code, c, nullptr, 0); }
     }
+    gpuDbgMark("eventos create");
     tD = profNow();
     if (first) for (Instance* i : orderedAlive()) if (i->alive) fireEvent(i, EV_OTHER, OTHER_GAMESTART);
     // Codigo de creacion de la sala: en GMS1 se ejecuta sobre una instancia "dummy" (id 0, sin objeto) donde las
@@ -991,8 +1003,11 @@ void Game::gotoRoom(int r, bool first) {
         dummy->x = dummy->y = 0; dummy->alive = true;
         Ctx c{dummy, dummy}; call(rm.code, c, nullptr, 0);
     }
+    gpuDbgMark("codigo de sala");
     for (Instance* i : orderedAlive()) if (i->alive) fireEvent(i, EV_OTHER, OTHER_ROOMSTART);
+    gpuDbgMark("room start");
     preloadRoomPages();
+    gpuDbgMark("precarga");
 }
 
 // game_restart() de GMS1: evento Game End, se destruyen TODAS las instancias (tambien las persistentes, sin evento
@@ -1163,6 +1178,7 @@ void placeGridQuery(const void* G, double l, double t, double r, double b, std::
 
 void Game::step() {
     frame++;
+    gpuDbgMark("inicio del paso");
     if (gProfPhaseOnly && prof && !gProfLight) gSlowFnWatch = 1 << 30;   // acumula por script/funcion todo el rato
     else if (gSlowFnWatch > 0 && --gSlowFnWatch == 0) watchDump(*this);
     if (gNeighbourAt && frame >= gNeighbourAt) { gNeighbourAt = 0; prefetchNeighbours(*this); }

@@ -782,9 +782,23 @@ void setRepeat(bool r) { if (r != gRepeat) { flush(); gRepeat = r; } }
 uint64_t gVertsTotal = 0, gDrawsTotal = 0;   // vertices y lotes enviados (perfilador de dibujo)
 void flush();
 void finishGpu() { flush(); glFinish(); }
+bool gGfxCheck = false;   // diagnostico (save/gfxcheck o VS_GFXCHECK): avisa de vertices, matrices o uniformes no finitos o enormes
+static int gGfxAvisos = 0;
+static void gfxCheckBatch() {
+    if (gGfxAvisos >= 40) return;
+    for (int k = 0; k < 16; k++) if (!std::isfinite(gMVP[k])) { gGfxAvisos++; gfxLog("[gfxraro] matriz no finita (frame %d)\n", (int)gFrame); break; }
+    for (size_t k = 0; k < gBatch.size(); k++) {
+        const Vtx& v = gBatch[k];
+        if (!std::isfinite(v.x) || !std::isfinite(v.y) || std::fabs(v.x) > 1e5f || std::fabs(v.y) > 1e5f || !std::isfinite(v.u) || !std::isfinite(v.v) || std::fabs(v.u) > 1e4f || std::fabs(v.v) > 1e4f) {
+            gGfxAvisos++; gfxLog("[gfxraro] frame %d tex %d prog %d destino %d vertice %d/%d: %g,%g uv %g,%g\n", (int)gFrame, gBatchTex, gProg, gTarget, (int)k, (int)gBatch.size(), v.x, v.y, v.u, v.v);
+            return;
+        }
+    }
+}
 void flush() {
     if (gBatch.empty()) return;
     if (gDiscard) { gBatch.clear(); return; }
+    if (gGfxCheck) gfxCheckBatch();
     int w, h; GLuint id = resolve(gBatchTex, w, h);
     Tex* t = gBatchTex == -1 ? nullptr : find(gBatchTex);
     glBindTexture(GL_TEXTURE_2D, id);
@@ -899,30 +913,65 @@ void line(float x1, float y1, float x2, float y2, uint32_t c1, uint32_t c2, floa
 }
 
 // ---------------------------------------------------------------- Momodora: superficies (render a textura)
+// vitaGL (Vita) se cuelga tras crear unos 47 framebuffers en toda la sesion, aunque se borren (medido con save/surfstress:
+// creando y borrando superficies 320x240 se para en el 48; en el recorrido, en rmChurch07 al crear la superficie 66).
+// Por eso los framebuffers NUNCA se borran: una superficie liberada se guarda entera (hasta 8, para reutilizarla tal cual si
+// se pide otra del mismo tamano) y, si no, su framebuffer se queda sin textura para engancharle la de la proxima superficie.
+struct FreeSurf { int w, h; GLuint id, fbo; };
+static std::vector<FreeSurf> gFreeSurf;   // superficies liberadas completas (textura + framebuffer)
+static std::vector<GLuint> gBareFbo;      // framebuffers sin textura
+static const size_t kFreeSurfMax = 8;
+int gFbosCreated = 0;   // framebuffers creados de verdad (diagnostico)
+bool gNoSurfPool = false;   // diagnostico (save/surfstress): crear y borrar de verdad, como antes
+static void clearBound() {   // limpia a 0 el framebuffer enlazado, sin tijera ni mascara de color
+    GLint sc = glIsEnabled(GL_SCISSOR_TEST); glDisable(GL_SCISSOR_TEST);
+    glColorMask(1, 1, 1, 1);
+    glClearColor(0, 0, 0, 0); glClear(GL_COLOR_BUFFER_BIT);
+    glColorMask(gMask[0], gMask[1], gMask[2], gMask[3]);
+    if (sc) glEnable(GL_SCISSOR_TEST);
+}
+static void rebindCurrent() { Tex* cur = gTarget ? find(gTarget) : nullptr; glBindFramebuffer(GL_FRAMEBUFFER, cur ? cur->fbo : 0); }
 int surfaceCreate(int w, int h) {
     if (!glGenFramebuffers || w <= 0 || h <= 0) return -1;
     flush();
     Tex t; t.w = w; t.h = h; t.loaded = true; t.bytes = (size_t)w * h * 4; t.filt = GL_NEAREST; t.wrap = GL_CLAMP_TO_EDGE;
+    if (!gNoSurfPool) for (size_t k = 0; k < gFreeSurf.size(); k++) if (gFreeSurf[k].w == w && gFreeSurf[k].h == h) {
+        t.id = gFreeSurf[k].id; t.fbo = gFreeSurf[k].fbo; gFreeSurf.erase(gFreeSurf.begin() + k);
+        glBindTexture(GL_TEXTURE_2D, t.id); texParams(t.id);
+        glBindFramebuffer(GL_FRAMEBUFFER, t.fbo); clearBound(); rebindCurrent();   // como una nueva: vacia
+        int handle = gNextDyn--; gDyn[handle] = t; return handle;
+    }
     glGenTextures(1, &t.id); glBindTexture(GL_TEXTURE_2D, t.id);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glGenFramebuffers(1, &t.fbo); glBindFramebuffer(GL_FRAMEBUFFER, t.fbo);
+    texParams(t.id);
+    if (!gNoSurfPool && gBareFbo.empty() && !gFreeSurf.empty()) {   // sin framebuffers libres: el de la superficie guardada mas antigua
+        glDeleteTextures(1, &gFreeSurf.front().id); gBareFbo.push_back(gFreeSurf.front().fbo); gFreeSurf.erase(gFreeSurf.begin());
+    }
+    if (!gNoSurfPool && !gBareFbo.empty()) { t.fbo = gBareFbo.back(); gBareFbo.pop_back(); }
+    else { glGenFramebuffers(1, &t.fbo); gFbosCreated++; }
+    glBindFramebuffer(GL_FRAMEBUFFER, t.fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t.id, 0);
     GLenum st = glCheckFramebufferStatus(GL_FRAMEBUFFER);
-    GLint sc = glIsEnabled(GL_SCISSOR_TEST); glDisable(GL_SCISSOR_TEST);
-    glClearColor(0, 0, 0, 0); glClear(GL_COLOR_BUFFER_BIT);
-    if (sc) glEnable(GL_SCISSOR_TEST);
-    Tex* cur = gTarget ? find(gTarget) : nullptr;
-    glBindFramebuffer(GL_FRAMEBUFFER, cur ? cur->fbo : 0);
-    if (st != GL_FRAMEBUFFER_COMPLETE) { gfxLog("[gfx] superficie %dx%d incompleta (%x)\n", w, h, st); glDeleteFramebuffers(1, &t.fbo); glDeleteTextures(1, &t.id); return -1; }
+    clearBound();
+    rebindCurrent();
+    if (st != GL_FRAMEBUFFER_COMPLETE) {
+        gfxLog("[gfx] superficie %dx%d incompleta (%x)\n", w, h, st); glDeleteTextures(1, &t.id);
+        if (gNoSurfPool) glDeleteFramebuffers(1, &t.fbo); else gBareFbo.push_back(t.fbo);
+        return -1;
+    }
     int handle = gNextDyn--; gDyn[handle] = t; return handle;
 }
 bool surfaceExists(int h) { auto it = gDyn.find(h); return it != gDyn.end() && it->second.fbo; }
 bool surfaceSize(int h, int& w, int& hh) { auto it = gDyn.find(h); if (it == gDyn.end() || !it->second.fbo) return false; w = it->second.w; hh = it->second.h; return true; }
 void surfaceFree(int h) {
     auto it = gDyn.find(h); if (it == gDyn.end() || !it->second.fbo) return;
-    flush(); glDeleteFramebuffers(1, &it->second.fbo); glDeleteTextures(1, &it->second.id); gDyn.erase(it);
+    flush();
+    if (gNoSurfPool) { glDeleteFramebuffers(1, &it->second.fbo); glDeleteTextures(1, &it->second.id); gDyn.erase(it); return; }
+    gFreeSurf.push_back({it->second.w, it->second.h, it->second.id, it->second.fbo});
+    if (gFreeSurf.size() > kFreeSurfMax) {   // la mas antigua suelta su textura (memoria) y guarda solo el framebuffer
+        glDeleteTextures(1, &gFreeSurf.front().id); gBareFbo.push_back(gFreeSurf.front().fbo); gFreeSurf.erase(gFreeSurf.begin());
+    }
+    gDyn.erase(it);
 }
 bool surfaceSetTarget(int h) {
     auto it = gDyn.find(h); if (it == gDyn.end() || !it->second.fbo) return false;
@@ -1033,6 +1082,7 @@ int shaderUniform(int idx, const std::string& name) {
 void shaderUniformF(int loc, const float* v, int n) {
     if (loc < 0 || gProg < 0) return;
     flush();
+    if (gGfxCheck && gGfxAvisos < 40) for (int k = 0; k < n; k++) if (!std::isfinite(v[k]) || std::fabs(v[k]) > 1e6f) { gGfxAvisos++; gfxLog("[gfxraro] uniforme %d prog %d = %g (frame %d)\n", loc, gProg, v[k], (int)gFrame); break; }
     if (n == 1) glUniform1fv(loc, 1, v); else if (n == 2) glUniform2fv(loc, 1, v); else if (n == 3) glUniform3fv(loc, 1, v); else glUniform4fv(loc, 1, v);
 }
 void colorMask(bool r, bool g, bool b, bool a) { flush(); glColorMask(r, g, b, a); gMask[0] = r; gMask[1] = g; gMask[2] = b; gMask[3] = a; }

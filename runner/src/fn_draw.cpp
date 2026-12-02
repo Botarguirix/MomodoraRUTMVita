@@ -689,11 +689,16 @@ bool gDrawProf = false;
 static double gDP[12]; static long gDPn = 0, gDPtiles = 0, gDPinst = 0, gDPdef = 0; static uint64_t gDPv0 = 0, gDPd0 = 0;
 static const char* kDP[12] = {"pre draw", "begin+fondos", "eventos draw", "dibujo por defecto", "tiles", "particulas", "end+fondos delante",
                               "superficie+post draw", "gui", "fin de frame (envio)", "orden de elementos", "otros"};
+bool gpuDbgActive(); void gpuDbgMark(const char* what);   // runtime.cpp (save/gpudebug)
 void Game::draw() {
+    const bool gdb = gpuDbgActive();
+    char gdbB[160];
+    if (gdb) gpuDbgMark("inicio del dibujo (trabajo previo)");
     double dpT = gDrawProf ? profNow() : 0;
     auto DP = [&](int k) { if (gDrawProf) { double t = profNow(); gDP[k] += t - dpT; dpT = t; } };
     if (gPreDrawHook) gPreDrawHook(*this);
     gfx::beginFrame();
+    if (gdb) gpuDbgMark("beginFrame");
     gfx::setBlend(0); blendMode = 0;
     auto fireAll = [&](uint32_t sub) {   // evento de dibujo especial en todas las instancias visibles, por profundidad
         static std::vector<Instance*> v; v.clear();
@@ -709,6 +714,7 @@ void Game::draw() {
             appSurface = momoSurfNew(appW, appH);
         }
         if (appSurface >= 0) gfx::surfaceSetTarget(momoSurfHandle(appSurface));
+        if (gdb) gpuDbgMark("superficie de la aplicacion");
     }
     DP(0);
     struct Item { double depth; int kind; void* p; uint64_t order; };
@@ -744,14 +750,17 @@ void Game::draw() {
     auto drawScene = [&]() {
         if (drawBgColor) gfx::clear(bgColor);
         if (gMomoDraw) fireAll(72);   // Draw Begin
+        if (gdb) gpuDbgMark("clear y Draw Begin");
         drawBgs(false);
+        if (gdb) gpuDbgMark("fondos");
         DP(1);
         for (auto& it : items) {
             if (it.kind == 0) {
                 Instance* i = (Instance*)it.p;
                 if (!i->alive || !i->visible) continue;
                 if (drawEventsEnabled && findEvent(i->obj, EV_DRAW, 0).code >= 0) { fireEvent(i, EV_DRAW, 0); DP(2); gDPinst++; }
-                else { drawInstanceDefault(i); DP(3); gDPdef++; }
+                else { drawInstanceDefault(i); DP(3); gDPdef++;
+                    if (gdb) { std::snprintf(gdbB, sizeof gdbB, "defecto %s spr %d img %g x %g y %g", d.objects[i->obj].name.c_str(), i->sprite, (double)i->image_index, (double)i->x, (double)i->y); gpuDbgMark(gdbB); } }
             } else if (it.kind == 1) {
                 for (int k : *(std::vector<int>*)it.p) {
                     Tile* t = &tiles[k];
@@ -766,9 +775,11 @@ void Game::draw() {
                     drawFramePart(backgrounds[t->bg].f, t->sx, t->sy, t->w, t->h, t->x, t->y, t->xscale, t->yscale, t->blend, t->alpha);
                     gDPtiles++;
                 }
+                if (gdb) { std::snprintf(gdbB, sizeof gdbB, "tiles profundidad %g (%d)", it.depth, (int)((std::vector<int>*)it.p)->size()); gpuDbgMark(gdbB); }
                 DP(4);
             } else {
                 drawParticleSystem((size_t)(uintptr_t)it.p);
+                if (gdb) gpuDbgMark("particulas");
                 DP(5);
             }
         }

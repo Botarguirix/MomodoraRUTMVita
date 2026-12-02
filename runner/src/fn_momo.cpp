@@ -481,8 +481,17 @@ int momoSurfNew(int w, int h) {
     int hd = gfx::surfaceCreate(w, h); if (hd == -1) return -1;
     gSurf.push_back(hd); return (int)gSurf.size() - 1;
 }
-VS_FN(surface_create) { return Value((double)momoSurfNew(a[0].ival(), a[1].ival())); }
-VS_FN(surface_free) { int id = a[0].ival(); int hd = momoSurfHandle(id); if (hd && id != g.appSurface) { gfx::surfaceFree(hd); gSurf[id] = 0; } return Value(); }
+bool gpuDbgActive(); void gpuDbgMark(const char* what);   // runtime.cpp (save/gpudebug)
+VS_FN(surface_create) {
+    int id = momoSurfNew(a[0].ival(), a[1].ival());
+    if (gpuDbgActive()) { char b[120]; std::snprintf(b, sizeof b, "surface_create %d x %d -> %d (gfx %d, fbos creados %d)", a[0].ival(), a[1].ival(), id, momoSurfHandle(id), gfx::gFbosCreated); gpuDbgMark(b); }
+    return Value((double)id);
+}
+VS_FN(surface_free) {
+    int id = a[0].ival(); int hd = momoSurfHandle(id); if (hd && id != g.appSurface) { gfx::surfaceFree(hd); gSurf[id] = 0; }
+    if (gpuDbgActive()) { char b[120]; std::snprintf(b, sizeof b, "surface_free %d (gfx %d)", id, hd); gpuDbgMark(b); }
+    return Value();
+}
 VS_FN(surface_exists) { int hd = momoSurfHandle(a[0].ival()); return Value(hd && gfx::surfaceExists(hd) ? 1.0 : 0.0); }
 VS_FN(surface_set_target) { int hd = momoSurfHandle(a[0].ival()); return Value(hd && gfx::surfaceSetTarget(hd) ? 1.0 : 0.0); }
 VS_FN(surface_reset_target) { gfx::surfaceResetTarget(); return Value(1.0); }

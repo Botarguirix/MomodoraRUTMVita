@@ -257,6 +257,7 @@ void debugTourInit(Game& g, const std::string& saveDir) {
         while (std::fscanf(f, "%127s", w) == 1) { int o = objByName(g, w); if (o >= 0) { gSinDibujo.push_back(o); logf("[prueba] sin Draw: %s%c", w, 10); } }
         std::fclose(f);
     }
+    if (testExists(saveDir, "gfxcheck") || std::getenv("VS_GFXCHECK")) { gfx::gGfxCheck = true; logf("[prueba] comprobacion de vertices y uniformes activa%c", 10); }
     if (testExists(saveDir, "sincopia")) { gfx::gNoSelfCopy = true; logf("[prueba] sin copia previa al dibujar una superficie sobre si misma%c", 10); }
     { extern int gDrawDebug; if (testExists(saveDir, "drawdebug")) gDrawDebug = 400; }
     if (testExists(saveDir, "drawdebug")) gfx::gUploadDebug = true;
@@ -361,6 +362,33 @@ void debugTourBeforeStep(Game& g) {
 }
 
 void debugTourAfterFrame(Game& g, double stepMs, double drawMs, double frameMs) {
+    {   // diagnostico (save/surfstress N [modo] [porframe]): crea y borra N superficies (limpias) esperando a la GPU tras cada
+        // una; anota cada numero en save/surfstress.log en el acto. modo 0: crear y borrar de verdad; 1: reutilizacion normal
+        // (320x240); 2: reutilizacion con tamanos distintos. porframe 1: una vuelta por frame (vitaGL purga lo borrado al
+        // cambiar de frame), si no todas en el frame 30.
+        static int sN = 0, sPool = 0, sPorFrame = 0, sK = -1;
+        static std::string lp;
+        auto w = [&](const char* s) { if (FILE* o = std::fopen(lp.c_str(), "a")) { std::fputs(s, o); std::fflush(o); std::fclose(o); } };
+        if (sK < 0 && g.frame == 30) {
+            sK = 1 << 30;
+            if (FILE* f = std::fopen(testPath(g.saveDir, "surfstress").c_str(), "r")) {
+                sN = 200; if (std::fscanf(f, "%d %d %d", &sN, &sPool, &sPorFrame) < 1) sN = 200; std::fclose(f);
+                lp = g.saveDir + "/surfstress.log"; sK = 0;
+                char b[96]; std::snprintf(b, sizeof b, "inicio: %d vueltas, modo %d, por frame %d@", sN, sPool, sPorFrame); b[std::strlen(b) - 1] = 10; w(b);
+            }
+        }
+        if (sK >= 0 && sK < sN) {
+            bool old = gfx::gNoSurfPool; gfx::gNoSurfPool = sPool == 0;
+            int hasta = sPorFrame ? sK + 1 : sN;
+            for (; sK < hasta; sK++) {
+                char b[64]; std::snprintf(b, sizeof b, "%d (fbos %d)@", sK, gfx::gFbosCreated); b[std::strlen(b) - 1] = 10; w(b);
+                int h = gfx::surfaceCreate(sPool == 2 ? 300 + (sK % 13) * 7 : 320, 240); gfx::finishGpu();
+                gfx::surfaceFree(h); gfx::finishGpu();
+            }
+            gfx::gNoSurfPool = old;
+            if (sK >= sN) { w("fin\x0a"); logf("[prueba] surfstress: %d superficies creadas y borradas sin caer%c", sN, 10); }
+        }
+    }
     {   // diagnostico: instancias con valores no finitos o enormes (geometria rota que puede colgar la GPU de la Vita)
         static int avisos = 0;
         if (avisos < 40) for (Instance* i : g.orderedAlive()) {

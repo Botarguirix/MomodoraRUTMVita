@@ -363,6 +363,35 @@ la misma huella del jugador en `rmForest01`, salvo lo aleatorio. Se corrigieron 
     (dibujar una superficie sobre si misma sin la copia previa). Aviso: con `gpudebug` cada frame tarda mas que el anterior
     (2, 4, 6 s...) y parece un cuelgue sin serlo; sus resultados solo valen para saber que se llamo, no donde se cuelga.
   - Solo, `rmChurch06 -> rmChurch07` (400 frames cada una) no falla: 25 y 35 pasos/s (la logica, 22-33 ms, es lo caro).
+  - Se repite (02-12, segunda vez): recorrido desde la sala 48 con 180 frames por sala -> cuelgue al entrar en `rmChurch07` (sala 29
+    del recorrido). La memoria esta bien (VRAM libre ~64 MB, 7 texturas). El registro se escribe en segundo plano: las ultimas lineas
+    antes de un cuelgue se pierden, asi que no dice en que dibujo. En PC el mismo recorrido no da nada raro.
+  - `save/gfxcheck` (o `VS_GFXCHECK`): avisa (`[gfxraro]`) de vertices, coordenadas de textura, matriz o uniformes no finitos o enormes.
+  - `gpudebug` ampliado: puntos de espera a la GPU (`[fase] espera gpu...` / `[ok]`) en el cambio de sala, fin de sala, Create,
+    codigo de sala, Room Start, inicio del paso, cada fase del dibujo (fondos, grupos de tiles, dibujos por defecto) y cada
+    `surface_create`/`surface_free`. Tres intentos en la Vita lo acotaron: **la GPU cae al crear la superficie 66** (320x240,
+    `light_surface`), justo despues de crear la 65 igual sin problema. Antes del arreglo de rmCity10 los numeros se reutilizaban y
+    nunca se llegaba tan lejos; empezando en `rmChurch06` tampoco. En vitaGL `glDeleteFramebuffers` si libera el hueco (256
+    framebuffers de 104 bytes; el render target se purga en diferido), asi que la causa exacta dentro de vitaGL queda sin confirmar.
+  - Primer intento (guardar hasta 8 superficies liberadas y reutilizarlas si coincide el tamano): **no basto**, las dos Vitas
+    cayeron igual en la 66. El juego crea muchas superficies pequenas de tamanos distintos (17 de 2x15, 6 de 3x15...) y al
+    llegar a la 66 ya se habian creado 46 framebuffers.
+  - **Causa medida** con `save/surfstress N [modo]` (al arrancar crea y borra N superficies, espera a la GPU tras cada una y
+    anota en el acto en `save/surfstress.log`): sin reutilizar, la segunda Vita se para en la vuelta 34 con **47 framebuffers
+    creados** en la sesion; la primera, en la 34 tambien (la app quedo bloqueada; volcado en el hilo de audio). **vitaGL se
+    cuelga tras crear ~47 framebuffers aunque se borren.**
+  - Arreglo: **los framebuffers no se borran nunca**. Una superficie liberada se guarda entera (hasta 8, reutilizable tal cual
+    si coincide el tamano); si no, su framebuffer se queda sin textura y se le engancha la de la siguiente superficie, sea del
+    tamano que sea. PC: en `rmChurch07` van 9 framebuffers creados (antes 46); 243 salas, 0 FALLO. Con reutilizacion por tamano
+    la primera Vita paso 200 vueltas de `surfstress` creando 1 solo framebuffer.
+  - Enganchar texturas nuevas a framebuffers viejos: 40 enganches en un mismo frame colgaron (vitaGL purga lo borrado al cambiar
+    de frame), pero 200 con una vuelta por frame (`surfstress 200 2 1`), tamanos distintos, pasaron sin caer creando 1 framebuffer.
+  - **Verificado en la Vita (segunda, PCH-1010)**: recorrido desde la sala 48, 180 frames por sala, 10 minutos: 183 salas hasta
+    `rmCastle25`, `rmChurch07` superada (49 pasos/s), 0 FALLO, sin cuelgues. Leccion general en `_VitaComun` (09).
+- Las dos Vitas: mismo firmware real (3.65), mismos plugins salvo reVita e ioplus en la primera; PCH-1101 frente a PCH-1010.
+  Fallaban en el mismo punto: no depende de la consola. Los volcados de la app en el hilo de audio aparecen cuando el hilo
+  principal se queda bloqueado dentro de vitaGL.
+- **rmChurch06 en la Vita**: 26 -> 36 pasos/s con el `collision_line` recortado (logica ~22 ms).
 - **Archivos de prueba "apagados" que seguian activos**: `testExists` aceptaba `nombre_loquesea` y por tanto `godmode_off_...`,
   `gpudebug_off_...` y hasta `gpudebug_0125.log`. Ahora `_off_` y `_old_` no cuentan, y un nombre sin extension no casa con
   archivos que la tengan.

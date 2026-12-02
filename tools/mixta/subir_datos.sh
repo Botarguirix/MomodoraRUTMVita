@@ -5,7 +5,7 @@
 set -u
 P=/mnt/d/Proyectos/MomodoraVita
 MAC="/mnt/c/Program Files (x86)/Steam/steamapps/content/app_428550/depot_428553/MomodoraRUtM.app/Contents"
-VA=~/wsl-agent-momodora.sh
+VA=${VA:-~/wsl-agent-momodora.sh}   # otra Vita: VA=~/wsl-agent-valdis.sh
 R=ux0:data/momodora
 mk() { timeout 120 "$VA" fs mkdir --yes "$1" > /dev/null 2>&1; }
 up() {   # origen destino

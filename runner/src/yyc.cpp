@@ -346,8 +346,8 @@ static Value callBuiltin(const std::string& name, BuiltinFn f, Instance* self, I
     Ctx cx{self, other ? other : self};
     if (gYycPerf) { double t0 = nowUs(); Value r = f(*G, cx, args.data(), (int)args.size()); double dt = nowUs() - t0; gPfBuiltin += dt; gPfBuiltinN++; auto& e = gPfFn[name]; e.first += dt; e.second++;
         if (dt > 5000) logf("[yycperfil] integrada lenta: %s %.1f ms (frame %d)%c", name.c_str(), dt / 1000, G->frame, 10); return r; }
-    { extern bool gGpuDbgIn; void gpuDbgCall(const std::string&, const Value*, int, bool);
-      if (gGpuDbgIn) { gpuDbgCall(name, args.data(), (int)args.size(), false); Value r = f(*G, cx, args.data(), (int)args.size()); gpuDbgCall(name, nullptr, 0, true); return r; } }
+    { extern bool gGpuDbgIn; void gpuDbgCall(const std::string&, const Value*, int, bool); bool gpuDbgEarly();
+      if (gGpuDbgIn || gpuDbgEarly()) { gpuDbgCall(name, args.data(), (int)args.size(), false); Value r = f(*G, cx, args.data(), (int)args.size()); gpuDbgCall(name, nullptr, 0, true); return r; } }
     return f(*G, cx, args.data(), (int)args.size());
 }
 static Instance* curSelf() { return gCtx.empty() ? nullptr : gCtx.back().self; }

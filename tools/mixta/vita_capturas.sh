@@ -1,6 +1,6 @@
 #!/bin/bash
 # Instala, lanza, pasa del titulo con Cruz y hace una captura cada CADA segundos durante SEGUNDOS. Uso (WSL): vita_capturas.sh SEGUNDOS CADA [instalar|no]
-VA=~/wsl-agent-momodora.sh; P=/mnt/d/Proyectos/MomodoraVita; W=$P/work/mixta; T=${1:-120}; C=${2:-15}
+VA=${VA:-~/wsl-agent-momodora.sh}; P=/mnt/d/Proyectos/MomodoraVita; W=$P/work/mixta; T=${1:-120}; C=${2:-15}
 D=$W/capturas_$(date +%H%M%S); mkdir -p $D
 timeout 120 $VA app close MOMO00003 > /dev/null 2>&1; sleep 3
 if [ "${3:-instalar}" = instalar ]; then
