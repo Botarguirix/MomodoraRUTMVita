@@ -504,4 +504,9 @@ la misma huella del jugador en `rmForest01`, salvo lo aleatorio. Se corrigieron 
   `sin`/`cos`; con la CPU ya por debajo del presupuesto no compensa el riesgo.
 - `save/prof`, `profphase`, `proffases` y `perfverbose` en la Vita valen ahora tambien con sufijo, como `yycperfil`.
 - Recorrido limpio (segunda Vita): `rmChurch12` 60 pasos/s (1.7 %), `rmCells18` 60 (12.2 %), `rmChurch13` 60 (0 %), `rmCourtyard` 60 (0 %).
-- La camara que se queda fija en el segundo salto de pantalla de ese recorrido es del juego: se entra en una sala de jefe.
+- La camara que se queda fija en `rmCells18` es del juego: es una sala de jefe. Los recorridos de prueba ya no entran en ella.
+- Diagnostico nuevo `save/frameslentos` (con sufijo): cada frame del recorrido de mas de 17,5 ms con el anterior; con `profdibujo`
+  tambien las fases del dibujo del anterior. En `rmCells18` cada frame perdido es un salto de dibujo tras un frame con ~16.5 ms de
+  CPU en el que la fase GUI tarda ~8.5 ms (de media 0.3): una espera (buffer de pantalla / GPU), no trabajo. Se probo a cronometrar
+  `glDrawArrays` y los cambios de destino para descontar esa espera: no esta ahi (siempre 0) y cronometrar cada llamada con
+  `std::chrono` en la Vita subio el dibujo de `rmCourtyard` de 9.8 a 11.2 ms (49 % de frames perdidos). Descartado y revertido.

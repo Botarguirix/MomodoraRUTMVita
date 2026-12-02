@@ -25,6 +25,7 @@ enum { OTHER_OUTSIDE = 0, OTHER_BOUNDARY = 1, OTHER_GAMESTART = 2, OTHER_GAMEEND
        OTHER_ROOMEND = 5, OTHER_ANIMEND = 7, OTHER_STEAM = 69 };
 
 extern bool gDrawProf;   // perfilador de dibujo por partes (fn_draw.cpp)
+extern double gDPframe[12];   // fases del dibujo del ultimo frame (con gDrawProf)
 struct Instance {
     int id = 0, obj = -1;
     bool alive = true;      // false = destruida (pendiente de borrar)

@@ -420,14 +420,18 @@ void debugTourAfterFrame(Game& g, double stepMs, double drawMs, double frameMs) 
     int inst = (int)g.insts.size();
     if (gTourOn && gTourIdx >= 0) gTourSt.add(stepMs, drawMs, frameMs, inst, g.frame - gTourAt < kEntryFrames);
     {   // diagnostico (save/frameslentos): cada frame del recorrido de mas de 17,5 ms con el anterior (logica, dibujo, total)
-        static int on = -1, n = 0, lastRoom = -1; static double pS = 0, pD = 0, pF = 0;
+        static int on = -1, n = 0, lastRoom = -1; static double pS = 0, pD = 0, pF = 0, pDP[12];
         if (on < 0) on = testExists(g.saveDir, "frameslentos") ? 1 : 0;
         if (g.room != lastRoom) { lastRoom = g.room; n = 0; }
         if (on && gTourOn && gTourIdx >= 0 && g.frame - gTourAt >= kEntryFrames && frameMs > 17.5 && n < 80) {
             n++; logf("[lento] %s f%d | logica %.1f dibujo %.1f total %.1f | anterior %.1f %.1f %.1f\n", g.d.rooms[g.room].name.c_str(),
                       g.frame - gTourAt, stepMs, drawMs, frameMs, pS, pD, pF);
+            if (gDrawProf) {   // fases del dibujo del anterior (save/profdibujo), ms: pre, begin, eventos, defecto, tiles, part, end, superficie, gui, envio, orden, otros
+                std::string o; char b[16]; for (double v : pDP) { std::snprintf(b, sizeof b, " %.1f", v / 1000); o += b; }
+                logf("[lento]   fases del anterior:%s\n", o.c_str());
+            }
         }
-        pS = stepMs; pD = drawMs; pF = frameMs;
+        pS = stepMs; pD = drawMs; pF = frameMs; for (int k = 0; k < 12; k++) pDP[k] = gDPframe[k];
     }
     if (gBROn && gBR.idx >= 0 && gBR.at > 0) gBR.st.add(stepMs, drawMs, frameMs, inst, g.frame - gBR.at < kEntryFrames);
     if (gStressOn && gStressAt >= 0) gStressSt.add(stepMs, drawMs, frameMs, inst, g.frame - gStressAt < kEntryFrames);

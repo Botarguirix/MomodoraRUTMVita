@@ -686,7 +686,7 @@ bool gMomoDraw = false;   // Momodora: orden de dibujo de GMS 1.4 con applicatio
 int momoSurfHandle(int id); int momoSurfNew(int w, int h);   // fn_momo.cpp
 // Perfilador de dibujo por partes (save/profdibujo en la Vita, VS_PROFDIBUJO en PC): informe cada 300 frames dibujados
 bool gDrawProf = false;
-static double gDP[12]; static long gDPn = 0, gDPtiles = 0, gDPinst = 0, gDPdef = 0; static uint64_t gDPv0 = 0, gDPd0 = 0;
+static double gDP[12]; double gDPframe[12]; static long gDPn = 0, gDPtiles = 0, gDPinst = 0, gDPdef = 0; static uint64_t gDPv0 = 0, gDPd0 = 0;
 static const char* kDP[12] = {"pre draw", "begin+fondos", "eventos draw", "dibujo por defecto", "tiles", "particulas", "end+fondos delante",
                               "superficie+post draw", "gui", "fin de frame (envio)", "orden de elementos", "otros"};
 bool gpuDbgActive(); void gpuDbgMark(const char* what);   // runtime.cpp (save/gpudebug)
@@ -695,7 +695,8 @@ void Game::draw() {
     char gdbB[160];
     if (gdb) gpuDbgMark("inicio del dibujo (trabajo previo)");
     double dpT = gDrawProf ? profNow() : 0;
-    auto DP = [&](int k) { if (gDrawProf) { double t = profNow(); gDP[k] += t - dpT; dpT = t; } };
+    if (gDrawProf) for (double& v : gDPframe) v = 0;   // fases de este frame (diagnostico de frames lentos)
+    auto DP = [&](int k) { if (gDrawProf) { double t = profNow(); gDP[k] += t - dpT; gDPframe[k] += t - dpT; dpT = t; } };
     if (gPreDrawHook) gPreDrawHook(*this);
     gfx::beginFrame();
     if (gdb) gpuDbgMark("beginFrame");
