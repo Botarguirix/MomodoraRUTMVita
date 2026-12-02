@@ -419,6 +419,16 @@ void debugTourAfterFrame(Game& g, double stepMs, double drawMs, double frameMs) 
     gLastStep = gLastStep * 0.9 + stepMs * 0.1; gLastDraw = gLastDraw * 0.9 + drawMs * 0.1;
     int inst = (int)g.insts.size();
     if (gTourOn && gTourIdx >= 0) gTourSt.add(stepMs, drawMs, frameMs, inst, g.frame - gTourAt < kEntryFrames);
+    {   // diagnostico (save/frameslentos): cada frame del recorrido de mas de 17,5 ms con el anterior (logica, dibujo, total)
+        static int on = -1, n = 0, lastRoom = -1; static double pS = 0, pD = 0, pF = 0;
+        if (on < 0) on = testExists(g.saveDir, "frameslentos") ? 1 : 0;
+        if (g.room != lastRoom) { lastRoom = g.room; n = 0; }
+        if (on && gTourOn && gTourIdx >= 0 && g.frame - gTourAt >= kEntryFrames && frameMs > 17.5 && n < 80) {
+            n++; logf("[lento] %s f%d | logica %.1f dibujo %.1f total %.1f | anterior %.1f %.1f %.1f\n", g.d.rooms[g.room].name.c_str(),
+                      g.frame - gTourAt, stepMs, drawMs, frameMs, pS, pD, pF);
+        }
+        pS = stepMs; pD = drawMs; pF = frameMs;
+    }
     if (gBROn && gBR.idx >= 0 && gBR.at > 0) gBR.st.add(stepMs, drawMs, frameMs, inst, g.frame - gBR.at < kEntryFrames);
     if (gStressOn && gStressAt >= 0) gStressSt.add(stepMs, drawMs, frameMs, inst, g.frame - gStressAt < kEntryFrames);
 }
