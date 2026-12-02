@@ -421,3 +421,23 @@ la misma huella del jugador en `rmForest01`, salvo lo aleatorio. Se corrigieron 
 - PC: logica de `rmChurch14` 9.2 -> 1.8 ms. **Vita (segunda)**: `rmChurch14` 7 -> 20 pasos/s (simulando con `collision_line`) ->
   **50 pasos/s** con las candidatas precalculadas (logica 15.5 ms); `rmChurch06` 36 -> **60 pasos/s** (aun pierde 12 % de frames).
 - Pendiente: el resto de `oPress_Step_0` traducido en `rmChurch14` (logica 15.5 ms); `rmExile13` y `rmCity14` (dibujo).
+
+## Rendimiento: adornos del patio, cuadros malditos y draw_circle (02-12-2026, mediodia)
+- Con el atajo de las prensas, `rmExile13` (4 prensas) ya va a 60 en la Vita (logica 23 -> 4.9 ms); `rmCity14`, `rmCells05B`,
+  `rmChurch07` y `rmPaint03` tambien a 60 en la misma pasada.
+- Las salas que siguen lentas lo son por dibujo, y en ellas "eventos draw" es casi todo (`save/profdibujo`). En PC esos eventos cuestan
+  <1 ms: en la Vita pesa el codigo traducido de los Draw con muchas instancias y algunas integradas.
+- `rmCourtyard`: `oCourtyardPropController_Draw_0` 12 ms/frame en la Vita (~190 adornos que giran, dos `draw_sprite_ext` y dos cambios
+  de mezcla por adorno) y `oCourtyardProp_Step_0` 2.9 ms. El Step es instruccion por instruccion el de `oForestProp_Step_0` (mismas
+  casillas, constantes y referencias PIC, comprobado con el desensamblado): mismo atajo. El Draw, atajo nuevo (como el del bosque).
+  Con `--det 7` (semilla fija; sin ella los adornos nacen distintos en cada ejecucion): 152 064 huellas del Step identicas y 3 capturas
+  identicas bit a bit con y sin los atajos. Vita: **36 -> 60 pasos/s** (dibujo 20 -> 10 ms; aun pierde ~40 % de frames).
+- `rmChurch12`: `oEnemyCurse_Draw_0` (los "cuadros" malditos que lanzan las calaveras, ~140) 6.1 ms. Atajo nuevo (como el del veneno:
+  mezcla aditiva, dibujo extra si `self[738] == 1`, mascara si `global[177] == 1`). Capturas identicas con y sin el atajo.
+  Vita: **34 -> 44 pasos/s** (dibujo 21 -> 15 ms).
+- `draw_circle`: los senos y cosenos de los 25 angulos en una tabla (mismos valores: misma expresion); en la Vita costaba ~38 us por
+  circulo.
+- `rmChurch12` no se desplaza en horizontal porque mide 320 px de ancho (una pantalla); la vista sigue a Kaho en las salas anchas.
+- Lo que queda en `rmChurch12/13`, `rmCells18`: `oCurseSkull_Draw`, `oExplosiveBarrel_Draw`, `oJumpPad_Draw`, `oEnemyWisp_Draw`, ~0.8 ms
+  por instancia en la Vita. Todos llaman a `pal_swap_set` (1804 instrucciones: listas, cuadriculas, `shader_set_uniform_f`), que sigue
+  sin atajo por el riesgo; es el siguiente candidato grande.

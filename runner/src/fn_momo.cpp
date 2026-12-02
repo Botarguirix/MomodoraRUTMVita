@@ -457,9 +457,11 @@ VS_FN(draw_rectangle) {
 }
 VS_FN(draw_circle) {
     double x = a[0].num(), y = a[1].num(), r = a[2].num(); bool outline = a[3].truthy(); const int N = 24;
+    // senos y cosenos de los N+1 angulos, una vez (los mismos valores: misma expresion k * 2 * M_PI / N; en la Vita eran ~38 us por circulo)
+    static double cs[N + 1], sn[N + 1]; static bool init = false;
+    if (!init) { for (int k = 0; k <= N; k++) { double t = k * 2 * M_PI / N; cs[k] = std::cos(t); sn[k] = std::sin(t); } init = true; }
     for (int k = 0; k < N; k++) {
-        double t0 = k * 2 * M_PI / N, t1 = (k + 1) * 2 * M_PI / N;
-        float ax = (float)(x + r * std::cos(t0)), ay = (float)(y + r * std::sin(t0)), bx = (float)(x + r * std::cos(t1)), by = (float)(y + r * std::sin(t1));
+        float ax = (float)(x + r * cs[k]), ay = (float)(y + r * sn[k]), bx = (float)(x + r * cs[k + 1]), by = (float)(y + r * sn[k + 1]);
         if (outline) gfx::line(ax, ay, bx, by, g.drawColour, g.drawColour, (float)g.drawAlpha, 1);
         else solidTri((float)x, (float)y, ax, ay, bx, by, g.drawColour, (float)g.drawAlpha);
     }
