@@ -521,3 +521,12 @@ la misma huella del jugador en `rmForest01`, salvo lo aleatorio. Se corrigieron 
   `profdibujo` y `frameslentos` activos, que cuestan algo).
 - `vita-elf-create` volvio a caerse (0xC0000374) con el atajo nuevo, con las mismas 0x6d58 entradas `.ARM.exidx`: depende de la
   disposicion. Resuelto subiendo `vs_pad_probe` (sin AOT) de 28672 a 32768.
+
+## Rendimiento: lamparas y campanas de rmCourtyard (02-12-2026, tarde)
+- Perfil en la Vita: sin un evento dominante; `oMain_Draw_77` (HUD) 1.5 ms, `stage2_lamp_Draw_0` (11) 0.9, `oBellFx_Draw_0` (20) 0.8.
+- Dos atajos nuevos (fuera del repositorio): `oBellFx_Draw_0` (mezcla aditiva y un `draw_sprite_ext` con las integradas) y
+  `stage2_lamp_Draw_0` (mezcla aditiva y tres `draw_sprite_ext`: halo 707 con escala `+ self[888]` y alfa / 4, el sprite y otro con
+  escala `+ self[887]`). Capturas con `--det 7` identicas con y sin cada uno (`VS_SINATAJO=BellFx`, `=stage2_lamp`).
+- **Vita (segunda)**, `rmCourtyard` 600 frames sin perfiladores: 0 % perdidos, CPU 12.6 ms de media (max 14.1), dibujo 8.7 ms.
+  La medida anterior (7 %) llevaba `yycperfil` activo; la ultima limpia (p23, 400 frames) ya daba 0 % con 13.7/14.8 ms: la mejora
+  real es ~1 ms de margen, no la caida de perdidos.
