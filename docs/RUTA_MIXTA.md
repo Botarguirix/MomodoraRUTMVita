@@ -541,3 +541,7 @@ la misma huella del jugador en `rmForest01`, salvo lo aleatorio. Se corrigieron 
   bucle siempre llega a la ultima vuelta y solo cuenta su primera `collision_line`, asi que se salta alli directamente (1 prueba en
   vez de ~480). Capturas con `--det 7` identicas a la traducida sin atajo (`VS_SINATAJO=oPress`).
 - **Vita (segunda)**, `rmChurch14` 600 frames: **54 -> 60 pasos/s**, perdidos 50 -> 0.3 %, logica 14.8 -> 9.1 ms.
+- Las ~19 salas con 16-21 % de perdidos y poca CPU (`rmCity01/02`...): no es logica ni un objeto concreto. En `rmCity01`/`02` (Vita, 600 frames)
+  un frame de cada 6 tarda ~14,6 ms en dibujarse, ~10 ms de ellos en la fase de GUI; ningun objeto del Draw GUI (ni Begin/End) pasa de
+  1,5 ms, asi que es espera a la GPU (el registro la marca GPU-bound, 10,3 ms de espera). El relleno de quads es pequeno: ~2,5 pantallas
+  por frame (1,6-1,9 del Post Draw de `oMain`, 0,4 de `parallax_ob2`). Causa sin resolver; no es el relleno de pixeles de los sprites.
