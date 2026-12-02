@@ -336,7 +336,7 @@ bool Game::fireEvent(Instance* inst, int type, uint32_t sub, Instance* other) {
             return true;
         }
     }
-    if (!inst || !inst->alive) return false;
+    if (!inst || !inst->alive || !inst->active) return false;   // desactivada (instance_deactivate_*): sin eventos
     if (eventBlocked(inst, type)) return false;
     EvRef e = findEvent(inst->obj, type, sub);
     if (e.code < 0) return false;
@@ -507,7 +507,7 @@ const std::vector<Instance*>& Game::instancesOf(int obj) const {
         byObj.resize(d.objects.size());
         for (auto& v : byObj) v.clear();
         for (auto& p : insts) {
-            if (!p || !p->alive) continue;
+            if (!p || !p->alive || !p->active) continue;   // las desactivadas no se ven (colisiones, with, instance_exists)
             for (int cur = p->obj, guard = 0; cur >= 0 && guard < 64; cur = d.objects[cur].parent, guard++) byObj[cur].push_back(p.get());
         }
         byObjDirty = false;
@@ -525,7 +525,7 @@ void Game::collectTargets(double target, Ctx& ctx, std::vector<Instance*>& out) 
     int t = (int)target;
     if (t == -1) { if (ctx.self && ctx.self->alive) out.push_back(ctx.self); return; }
     if (t == -2) { if (ctx.other && ctx.other->alive) out.push_back(ctx.other); return; }
-    if (t == -3) { for (auto& p : insts) if (p->alive) out.push_back(p.get()); return; }
+    if (t == -3) { for (auto& p : insts) if (p->alive && p->active) out.push_back(p.get()); return; }
     if (t < 0) return;
     if (t >= 100000) { if (Instance* i = findInstance(t)) out.push_back(i); return; }
     if (t >= (int)isA.size()) return;
@@ -790,7 +790,7 @@ bool Game::getBuiltin(int bv, Instance* i, int idx, Value& out) {
         case BV_ASYNC_LOAD: out = Value(-1.0); return true;
         case BV_FPS: out = Value(det ? 60.0 : fps); return true;
         case BV_CURRENT_TIME: out = Value(det ? frame * (1000.0 / 60.0) : (double)(nowMs() - startMs)); return true;
-        case BV_INSTANCE_COUNT: { int c = 0; for (auto& p : insts) c += p->alive; out = Value((double)c); return true; }
+        case BV_INSTANCE_COUNT: { int c = 0; for (auto& p : insts) c += p->alive && p->active; out = Value((double)c); return true; }
         // instance_id[k] (GMS1, solo lectura): id de la k-esima instancia viva, en orden de creacion; sin indice = [0].
         // Los enemigos hacen owner = instance_id en su Create: antes no existia y daba 0 (con aviso de variable sin iniciar).
         case BV_INSTANCE_ID: {
@@ -885,7 +885,7 @@ bool Game::setBuiltin(int bv, Instance* i, int idx, const Value& v) {
 // lo desactiva despues para abrir el menu; en orden de creacion el jugador se colaba en status_room.
 std::vector<Instance*> Game::orderedAlive() {
     std::vector<Instance*> v; v.reserve(insts.size());
-    for (auto& p : insts) if (p->alive) v.push_back(p.get());
+    for (auto& p : insts) if (p->alive && p->active) v.push_back(p.get());
     std::stable_sort(v.begin(), v.end(), [](const Instance* a, const Instance* b) { return a->obj < b->obj; });
     return v;
 }

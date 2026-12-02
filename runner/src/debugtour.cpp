@@ -131,10 +131,11 @@ void monkeyStep(Game& g) {
 }
 
 // ---- Teclas programadas (save/keys.txt), lo mismo que --key / --onroom del PC pero en cualquier plataforma.
+// Codigo 256+N = boton N del mando (265 = Start).
 // Lineas: "at FRAME TECLA" o "onroom SALA RETRASO TECLA" (codigos de tecla de GMS: 68 = D, 39 = derecha, 13 = Enter).
 // Cada linea se dispara una sola vez (onroom: RETRASO frames despues de entrar en SALA).
 struct KeyEv { bool onroom = false; int room = -1, at = 0, key = 0; bool done = false; };
-std::vector<KeyEv> gKeys; int gKeyHold[256] = {}; int gKeysRoomAt = -1, gKeysLastRoom = -1;
+std::vector<KeyEv> gKeys; int gKeyHold[288] = {}; int gKeysRoomAt = -1, gKeysLastRoom = -1;
 void keysInit(Game& g, const std::string& saveDir) {
     FILE* f = std::fopen(testPath(saveDir, "keys.txt").c_str(), "r");
     if (!f) return;
@@ -156,12 +157,14 @@ void keysStep(Game& g) {
     for (auto& e : gKeys) {
         if (e.done) continue;
         bool fire = e.onroom ? (g.room == e.room && g.frame - gKeysRoomAt >= e.at) : g.frame >= e.at;
-        if (fire) { e.done = true; if (e.key > 0 && e.key < 256) gKeyHold[e.key] = 6; logf("[teclas] frame %d tecla %d\n", g.frame, e.key); }
+        if (fire) { e.done = true; if (e.key > 0 && e.key < 288) gKeyHold[e.key] = 6; logf("[teclas] frame %d tecla %d\n", g.frame, e.key); }
     }
     // como una tecla fisica: entra en el siguiente inputBeginFrame (tambien vk_anykey, que pide el titulo)
-    for (int k = 1; k < 256; k++) {
-        if (gKeyHold[k] > 0) { g.in.phys[k] = true; if (--gKeyHold[k] == 0) gKeyHold[k] = -1; }
-        else if (gKeyHold[k] < 0) { g.in.phys[k] = false; gKeyHold[k] = 0; }
+    for (int k = 1; k < 288; k++) {
+        bool* dst = k < 256 ? &g.in.phys[k] : &g.in.gpBtn[k - 256];
+        if (k >= 256 && gKeyHold[k] > 0) g.in.gpConnected = true;
+        if (gKeyHold[k] > 0) { *dst = true; if (--gKeyHold[k] == 0) gKeyHold[k] = -1; }
+        else if (gKeyHold[k] < 0) { *dst = false; gKeyHold[k] = 0; }
     }
 }
 

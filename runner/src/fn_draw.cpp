@@ -703,7 +703,7 @@ void Game::draw() {
     gfx::setBlend(0); blendMode = 0;
     auto fireAll = [&](uint32_t sub) {   // evento de dibujo especial en todas las instancias visibles, por profundidad
         static std::vector<Instance*> v; v.clear();
-        for (auto& p : insts) if (p->alive && p->visible && findEvent(p->obj, EV_DRAW, sub).code >= 0) v.push_back(p.get());
+        for (auto& p : insts) if (p->alive && p->active && p->visible && findEvent(p->obj, EV_DRAW, sub).code >= 0) v.push_back(p.get());
         std::stable_sort(v.begin(), v.end(), [](Instance* a, Instance* b) { return a->depth > b->depth; });
         for (Instance* i : v) if (i->alive) fireEvent(i, EV_DRAW, sub);
     };
@@ -721,7 +721,7 @@ void Game::draw() {
     struct Item { double depth; int kind; void* p; uint64_t order; };
     static std::vector<Item> items;   // reutilizado entre frames (~450 elementos en sewer_11)
     items.clear();
-    for (auto& p : insts) if (p->alive && p->visible) items.push_back({p->depth, 0, p.get(), p->createSerial});
+    for (auto& p : insts) if (p->alive && p->active && p->visible) items.push_back({p->depth, 0, p.get(), p->createSerial});
     // tiles agrupados por profundidad. El agrupado se reutiliza entre frames: solo se rehace si cambia la firma
     // (cuantos hay, profundidades y visibilidad). Antes se reconstruia un std::map con ~1500 tiles en cada frame.
     {
@@ -758,7 +758,7 @@ void Game::draw() {
         for (auto& it : items) {
             if (it.kind == 0) {
                 Instance* i = (Instance*)it.p;
-                if (!i->alive || !i->visible) continue;
+                if (!i->alive || !i->active || !i->visible) continue;
                 if (drawEventsEnabled && findEvent(i->obj, EV_DRAW, 0).code >= 0) { fireEvent(i, EV_DRAW, 0); DP(2); gDPinst++; }
                 else { drawInstanceDefault(i); DP(3); gDPdef++;
                     if (gdb) { std::snprintf(gdbB, sizeof gdbB, "defecto %s spr %d img %g x %g y %g", d.objects[i->obj].name.c_str(), i->sprite, (double)i->image_index, (double)i->x, (double)i->y); gpuDbgMark(gdbB); } }
