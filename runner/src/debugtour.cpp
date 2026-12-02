@@ -84,6 +84,9 @@ std::string testPath(const std::string& dir, const std::string& base) {
     size_t dot = base.rfind('.'); std::string stem = base.substr(0, dot), ext = dot == std::string::npos ? "" : base.substr(dot);
     for (auto it = gSaveList.rbegin(); it != gSaveList.rend(); ++it) {   // el mas reciente por nombre
         const std::string& n = *it;
+        // "_off_" / "_old_": archivos apagados a proposito (renombrados) o restos de subidas: no cuentan como activos
+        if (n.find("_off_") != std::string::npos || n.find("_old_") != std::string::npos) continue;
+        if (ext.empty() && n.find('.') != std::string::npos) continue;   // "gpudebug" no es "gpudebug_0125.log"
         if (n.size() > stem.size() + 1 + ext.size() && n.compare(0, stem.size() + 1, stem + "_") == 0 &&
             n.compare(n.size() - ext.size(), ext.size(), ext) == 0) return dir + "/" + n;
     }
@@ -246,7 +249,15 @@ void debugTourInit(Game& g, const std::string& saveDir) {
     gMonkey = testExists(saveDir, "monkey");
     bossRushInit(g, saveDir);
     keysInit(g, saveDir);
-    { extern int gGpuDebug; if (testExists(saveDir, "gpudebug")) { gGpuDebug = 60; logf("[prueba] gpudebug: eventos Draw de los primeros 60 frames de cada sala en save/gpudebug.log%c", 10); } }
+    { extern int gGpuDebug; extern std::string gGpuDbgRoom; if (testExists(saveDir, "gpudebug")) { gGpuDebug = 120;
+        if (FILE* f = std::fopen(testPath(saveDir, "gpudebug").c_str(), "r")) { char w[128]; if (std::fscanf(f, "%127s", w) == 1) gGpuDbgRoom = w; std::fclose(f); }   // primera palabra: solo esa sala
+        logf("[prueba] gpudebug: eventos Draw de los primeros 60 frames de cada sala en save/gpudebug.log%c", 10); } }
+    if (FILE* f = std::fopen(testPath(saveDir, "sindibujo").c_str(), "r")) {   // diagnostico: objetos sin evento Draw
+        extern std::vector<int> gSinDibujo; char w[128];
+        while (std::fscanf(f, "%127s", w) == 1) { int o = objByName(g, w); if (o >= 0) { gSinDibujo.push_back(o); logf("[prueba] sin Draw: %s%c", w, 10); } }
+        std::fclose(f);
+    }
+    if (testExists(saveDir, "sincopia")) { gfx::gNoSelfCopy = true; logf("[prueba] sin copia previa al dibujar una superficie sobre si misma%c", 10); }
     { extern int gDrawDebug; if (testExists(saveDir, "drawdebug")) gDrawDebug = 400; }
     if (testExists(saveDir, "drawdebug")) gfx::gUploadDebug = true;
     gUnlockChars = testExists(saveDir, "unlockchars"); gVarUnlockChar = varByName(g, "unlock_char");
@@ -350,6 +361,16 @@ void debugTourBeforeStep(Game& g) {
 }
 
 void debugTourAfterFrame(Game& g, double stepMs, double drawMs, double frameMs) {
+    {   // diagnostico: instancias con valores no finitos o enormes (geometria rota que puede colgar la GPU de la Vita)
+        static int avisos = 0;
+        if (avisos < 40) for (Instance* i : g.orderedAlive()) {
+            if (!i->alive) continue;
+            float v[9] = {i->x, i->y, i->xscale, i->yscale, i->angle, i->alpha, i->image_index, i->hspeed, i->vspeed};
+            bool raro = false; for (float f : v) if (!std::isfinite(f) || std::fabs(f) > 1e6f) raro = true;
+            if (raro) { avisos++; logf("[raro] frame %d sala %s %s id %d: x %g y %g xs %g ys %g ang %g alfa %g img %g hsp %g vsp %g%c", g.frame,
+                g.d.rooms[g.room].name.c_str(), g.d.objects[i->obj].name.c_str(), i->id, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], 10); }
+        }
+    }
     if (std::getenv("VS_VARSTATS") && g.frame == std::atoi(std::getenv("VS_VARSTATS"))) {   // TEMPORAL: variables por instancia
         std::vector<std::pair<int,int>> per(g.d.objects.size(), {0, 0}); long tot = 0; int n = 0;
         for (auto& p : g.insts) { per[p->obj].first++; per[p->obj].second += p->vars.size(); tot += p->vars.size(); n++; }

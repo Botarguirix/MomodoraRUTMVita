@@ -301,7 +301,7 @@ bool Game::eventBlocked(const Instance* inst, int type) const {
 // save/gpudebug (diagnostico de cuelgues de GPU): durante los primeros frames de cada sala, cada evento Draw se anota en
 // save/gpudebug.log escribiendo en el acto (sin el hilo de registro) y despues se espera a que la GPU termine (glFinish). Si la GPU
 // cae, la ultima linea "antes" sin su "ok" es el evento que la tumbo.
-int gGpuDebug = 0; int gGpuDbgUntil = -1; bool gGpuDbgIn = false;
+int gGpuDebug = 0; int gGpuDbgUntil = -1; bool gGpuDbgIn = false; std::string gGpuDbgRoom;   // vacio = todas las salas
 static void gpuDbgWrite(Game& g, const char* s) {
     std::string p = g.saveDir + "/gpudebug.log";
     if (FILE* f = std::fopen(p.c_str(), "a")) { std::fputs(s, f); std::fflush(f); std::fclose(f); }
@@ -313,8 +313,10 @@ void gpuDbgCall(const std::string& name, const Value* a, int n, bool after) {
     std::string s = "    " + name + "("; for (int k = 0; k < n; k++) { if (k) s += ","; s += a[k].toString(); } s += ")\n";
     gpuDbgWrite(*gGame, s.c_str());
 }
+std::vector<int> gSinDibujo;   // diagnostico (save/sindibujo): objetos cuyo evento Draw no se ejecuta
 bool Game::fireEvent(Instance* inst, int type, uint32_t sub, Instance* other) {
-    if (gGpuDebug && type == EV_DRAW && frame < gGpuDbgUntil && inst && inst->alive) {
+    if (!gSinDibujo.empty() && type == EV_DRAW && inst) for (int o : gSinDibujo) if (inst->obj == o) return true;
+    if (gGpuDebug && type == EV_DRAW && frame >= gGpuDbgUntil - gGpuDebug && frame < gGpuDbgUntil && inst && inst->alive) {
         EvRef e = findEvent(inst->obj, type, sub);
         if (e.code >= 0 && !eventBlocked(inst, type)) {
             char b[200]; std::snprintf(b, sizeof b, "f%d %s %s draw%u antes\n", frame, d.rooms[room].name.c_str(), d.objects[inst->obj].name.c_str(), sub); gpuDbgWrite(*this, b);
@@ -887,7 +889,7 @@ void watchDump(Game& g);   // vm.cpp: desglose de los frames vigilados
 int gRoomLoads = 0;   // salas cargadas desde cero (Masterquest: cada carga se multiplica una vez)
 
 void Game::gotoRoom(int r, bool first) {
-    if (gGpuDebug) { gGpuDbgUntil = frame + gGpuDebug; char b[160]; std::snprintf(b, sizeof b, "== sala %s (frame %d)\n", d.rooms[r].name.c_str(), frame); gpuDbgWrite(*this, b); }
+    if (gGpuDebug && (gGpuDbgRoom.empty() || gGpuDbgRoom == d.rooms[r].name)) { gGpuDbgUntil = frame + gGpuDebug; char b[160]; std::snprintf(b, sizeof b, "== sala %s (frame %d)\n", d.rooms[r].name.c_str(), frame); gpuDbgWrite(*this, b); }
     stepGridsReset();
     if (r < 0 || r >= (int)d.rooms.size()) { warnOnce("room invalida " + std::to_string(r)); return; }
     gSlowFnWatch = perfVerbose ? 2 : 0;   // desglose por funcion/script: solo con save/perfverbose (cronometrar cuesta)

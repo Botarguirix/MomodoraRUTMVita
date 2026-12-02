@@ -328,17 +328,50 @@ static Instance* placeFirst(Game& g, Ctx& c, double x, double y, double target) 
 }
 VS_FN(place_meeting) { return Value(placeFirst(g, c, a[0].num(), a[1].num(), a[2].num()) ? 1.0 : 0.0); }
 VS_FN(instance_place) { Instance* i = placeFirst(g, c, a[0].num(), a[1].num(), a[2].num()); return Value(i ? (double)i->id : NOONE); }
+// collision_line: prueba los puntos k/steps del segmento, pero solo los que pueden caer en la caja [l,r]x[t,b] (fuera de ella
+// pointInInstance da falso). El rango se calcula con un paso de margen a cada lado: mismo resultado que probarlos todos.
+static bool lineHits(Game& g, Instance* i, double x1, double y1, double x2, double y2, int steps, double l, double t, double r, double b) {
+    double k0 = 0, k1 = steps;
+    auto clip = [&](double a, double d, double lo, double hi) {
+        if (d == 0) return;
+        double ta = (lo - a) / d * steps, tb = (hi - a) / d * steps; if (ta > tb) std::swap(ta, tb);
+        k0 = std::max(k0, std::floor(ta) - 1); k1 = std::min(k1, std::ceil(tb) + 1);
+    };
+    clip(x1, x2 - x1, l, r); clip(y1, y2 - y1, t, b);
+    if (!(k0 <= k1)) return false;
+    for (int k = (int)k0, e = (int)k1; k <= e; k++) { double u = (double)k / steps; if (g.pointInInstance(i, x1 + (x2 - x1) * u, y1 + (y2 - y1) * u)) return true; }
+    return false;
+}
 VS_FN(collision_line) {
     double x1 = a[0].num(), y1 = a[1].num(), x2 = a[2].num(), y2 = a[3].num(); bool notme = a[6].truthy();
     double len = std::hypot(x2 - x1, y2 - y1); int steps = std::max(1, (int)std::ceil(len));
     int found = -1;
+    {   // muchas instancias del objetivo: rejilla espacial con la caja del segmento (mismo orden y mismas pruebas que eachTarget)
+        int t = (int)a[4].num();
+        static const bool sinRejilla = std::getenv("VS_SINREJILLA") != nullptr;
+        if (!sinRejilla && t >= 0 && t < (int)g.d.objects.size() && (double)t == a[4].num()) {
+            if (const void* G = placeGridGet(g, t)) {
+                static std::vector<int> cand;
+                placeGridQuery(G, std::min(x1, x2), std::min(y1, y2), std::max(x1, x2), std::max(y1, y2), cand);
+                const auto& list = g.instancesOf(t);
+                for (int k : cand) {
+                    Instance* i = list[k];
+                    if (!i->alive || (notme && i == c.self)) continue;
+                    double l, tp, r, b; g.bbox(i, l, tp, r, b);
+                    if (std::max(x1, x2) < l || std::min(x1, x2) > r || std::max(y1, y2) < tp || std::min(y1, y2) > b) continue;
+                    if (lineHits(g, i, x1, y1, x2, y2, steps, l, tp, r, b)) { found = i->id; break; }
+                }
+                return found >= 0 ? Value((double)found) : Value(NOONE);
+            }
+        }
+    }
     g.eachTarget(a[4].num(), c, [&](Instance* i) {
         if (notme && i == c.self) return false;
         {   // descarte: ningun punto del segmento puede caer en la instancia si su caja no toca la del segmento (mismo resultado)
             double l, t, r, b; g.bbox(i, l, t, r, b);
             if (std::max(x1, x2) < l || std::min(x1, x2) > r || std::max(y1, y2) < t || std::min(y1, y2) > b) return false;
+            if (lineHits(g, i, x1, y1, x2, y2, steps, l, t, r, b)) { found = i->id; return true; }
         }
-        for (int k = 0; k <= steps; k++) { double t = (double)k / steps; if (g.pointInInstance(i, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t)) { found = i->id; return true; } }
         return false;
     });
     return found >= 0 ? Value((double)found) : Value(NOONE);

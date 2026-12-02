@@ -348,7 +348,8 @@ la misma huella del jugador en `rmForest01`, salvo lo aleatorio. Se corrigieron 
   redondea a entero si esta a menos de 1e-4. Unica diferencia: el original calcula la raiz con `rsqrtss` + un paso de Newton
   (puede variar en el ultimo bit); aqui `sqrtf`. M4 en `rmForest01`: `x`, `y`, `hspeed`, `vspeed` e `image_index` siguen identicos
   en los 5398 frames (los sprites distintos son la animacion de reposo aleatoria: el runner tambien siembra con la hora).
-- Pendiente: `move_towards_point` sigue en double.
+- `move_towards_point` copia ahora `F_MoveTowardsPoint` -> `Command_MoveTowards`: `SetHspeed(px - x)`, `SetVspeed(py - y)`,
+  `SetSpeed(sp)`, todo en float. Recorrido de PC (243 salas, 90 frames): 0 FALLO.
 - **Caida en la Vita en `rmCity10`** (volcado `psp2core-...-0x0002d33a79`): `surface_create` desde un Draw -> `glTexImage2D` ->
   `gpu_alloc_texture` -> `write_rgba8888`. Causa: el runner **reutilizaba numeros de superficie liberados**; en GMS 1.4
   (`GR_Surface_Create`) salen de un contador que solo sube. En `rmCity10`, `oDarknessFogFX` liberaba con el numero de su superficie
@@ -356,3 +357,19 @@ la misma huella del jugador en `rmForest01`, salvo lo aleatorio. Se corrigieron 
   conserva su superficie hasta el fin de sala y su reflejo se ve. M4 igual.
 - Volcados: `tools/vita_core.py` (secciones) y `tools/vita_core_pila.py` (pila -> funciones). El eboot se cargo en 0x8106a000, no en
   0x81000000: hay que restar el desplazamiento antes de addr2line.
+- **Cuelgue de GPU en `rmChurch07`** (recorrido completo, volcado GPUCRASH): en curso.
+  - Herramientas de diagnostico nuevas en `save/`: `gpudebug` (primera palabra = sala; anota cada evento Draw y cada integrada
+    llamada dentro, con `glFinish` detras, en `save/gpudebug.log`), `sindibujo` (lista de objetos sin evento Draw), `sincopia`
+    (dibujar una superficie sobre si misma sin la copia previa). Aviso: con `gpudebug` cada frame tarda mas que el anterior
+    (2, 4, 6 s...) y parece un cuelgue sin serlo; sus resultados solo valen para saber que se llamo, no donde se cuelga.
+  - Solo, `rmChurch06 -> rmChurch07` (400 frames cada una) no falla: 25 y 35 pasos/s (la logica, 22-33 ms, es lo caro).
+- **Archivos de prueba "apagados" que seguian activos**: `testExists` aceptaba `nombre_loquesea` y por tanto `godmode_off_...`,
+  `gpudebug_off_...` y hasta `gpudebug_0125.log`. Ahora `_off_` y `_old_` no cuentan, y un nombre sin extension no casa con
+  archivos que la tengan.
+- **`rmChurch06` lenta (25 pasos/s en la Vita)**: en PC, `oPress_Step_0` (las 3 prensas) se lleva 1.4 de los 2.5 ms de eventos por
+  frame. Cada prensa recorre un bucle que llama a `collision_line` (~450 veces por frame y prensa, 1359 en total) con segmentos
+  cortos (17-65 pasos) contra `oSolid` (11 instancias) y otro objeto (1). `collision_line` usa ahora la rejilla espacial cuando el
+  objetivo tiene >= 32 instancias (mismo orden y mismas pruebas; huella de `oPress_Step_0` identica con y sin `VS_SINREJILLA`), pero
+  aqui no cambia nada (11 instancias). Lo que si cuenta: probar solo los puntos del segmento que pueden caer en la caja de la
+  instancia (fuera de ella `pointInInstance` da falso; rango con un paso de margen). PC: `collision_line` 0.64 -> 0.22 ms/frame,
+  `oPress_Step_0` 1.39 -> 1.02; huella identica. Siguiente: medir en la Vita con `yycperfil`.

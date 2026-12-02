@@ -201,11 +201,10 @@ VS_FN(distance_to_point) {
     double l, t, r, b; g.bbox(c.self, l, t, r, b);
     return Value(rectDist(l, t, r, b, a[0].num(), a[1].num(), a[0].num(), a[1].num()));
 }
-VS_FN(move_towards_point) {
+VS_FN(move_towards_point) {   // GMS 1.4 F_MoveTowardsPoint -> Command_MoveTowards: SetHspeed(px - x), SetVspeed(py - y), SetSpeed(sp), en float
     if (!c.self) return Value();
-    double dx = a[0].num() - c.self->x, dy = a[1].num() - c.self->y;
-    c.self->direction = std::atan2(-dy, dx) * 180.0 / M_PI; if (c.self->direction < 0) c.self->direction += 360;
-    c.self->speed = a[2].num(); c.self->setSpeedDir();
+    float px = (float)a[0].num(), py = (float)a[1].num(), sp = (float)a[2].num();
+    c.self->setHspeed(px - (float)c.self->x); c.self->setVspeed(py - (float)c.self->y); c.self->setSpeed(sp);
     return Value();
 }
 

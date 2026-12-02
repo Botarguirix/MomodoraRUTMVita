@@ -858,10 +858,11 @@ static const float* hudXf(const float* xy, int n, float* out) {
 }
 
 static int copyForSelfDraw(int h);
+bool gNoSelfCopy = false;   // diagnostico (save/sincopia): dibujar una superficie sobre si misma sin copia previa
 void quad(int tex, const float xy0[8], const float uvPix[8], const uint32_t c[4], float alpha) {
     // Momodora: dibujar una superficie sobre si misma. En la GPU por baldosas de la Vita la superficie no se escribe en memoria
     // hasta cerrar la escena: leerla a mitad devolvia el frame anterior y el efecto se acumulaba (overlay saturado).
-    if (tex <= -1000 && tex == gTarget) tex = copyForSelfDraw(tex);
+    if (tex <= -1000 && tex == gTarget && !gNoSelfCopy) tex = copyForSelfDraw(tex);
     int w, h; bool okRes = resolve(tex, w, h) != 0;
     static const bool dbgPx = std::getenv("VS_DEPURAR_PIXEL") != nullptr; static int nDbg = 0;
     if (dbgPx && gTarget && nDbg < 30) { nDbg++; gfxLog("[pixel] quad tex %d resuelta %d descarta %d destino %d xy %.1f,%.1f uv %.1f,%.1f alfa %.2f c %06x\n", tex, okRes, (int)gDiscard, gTarget, xy0[0], xy0[1], uvPix[0], uvPix[1], alpha, c[0]); }
@@ -951,7 +952,7 @@ static void colorMaskAll() { glColorMask(1, 1, 1, 1); }
 static int copyForSelfDraw(int h) {
     Tex* src = find(h); if (!src) return h;
     int w = src->w, hh = src->h;
-    if (!gTmpSurf || gTmpW != w || gTmpH != hh) { if (gTmpSurf) surfaceFree(gTmpSurf); gTmpSurf = surfaceCreate(w, hh); gTmpW = w; gTmpH = hh; if (gTmpSurf == -1) { gTmpSurf = 0; return h; } }
+    if (!gTmpSurf || gTmpW != w || gTmpH != hh) { { static int nr = 0; if (nr++ < 50) gfxLog("[gfx] copia propia: superficie temporal %dx%d (antes %dx%d)%c", w, hh, gTmpW, gTmpH, 10); } if (gTmpSurf) surfaceFree(gTmpSurf); gTmpSurf = surfaceCreate(w, hh); gTmpW = w; gTmpH = hh; if (gTmpSurf == -1) { gTmpSurf = 0; return h; } }
     int prog = gProg; GLenum bs = gBlendSrc, bd = gBlendDst; int be = gBlendEq; bool m[4] = {gMask[0], gMask[1], gMask[2], gMask[3]};
     shaderSet(-1);
     surfaceSetTarget(gTmpSurf);   // cambiar de destino cierra la escena de la superficie de origen

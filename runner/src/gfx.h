@@ -21,7 +21,8 @@ void quad(int tex, const float xy[8], const float uvPix[8], const uint32_t bgr[4
 void tris(int tex, int n, const float* xy, const float* uvPix, const uint32_t* bgr, const float* alpha);
 void line(float x1, float y1, float x2, float y2, uint32_t c1, uint32_t c2, float alpha, float width);
 void flush();
-void finishGpu();   // flush + glFinish (diagnostico save/gpudebug)
+void finishGpu();
+extern bool gNoSelfCopy;   // diagnostico: save/sincopia   // flush + glFinish (diagnostico save/gpudebug)
 void endFrame();
 // Momodora: superficies (render a textura). Handle de textura dinamica (<= -1000) dibujable con quad().
 int surfaceCreate(int w, int h);
