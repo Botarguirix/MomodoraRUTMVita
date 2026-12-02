@@ -477,3 +477,16 @@ la misma huella del jugador en `rmForest01`, salvo lo aleatorio. Se corrigieron 
   `rmChurch12` 60 (1.2 %), `rmChurch13` 60 (0 %), `rmCourtyard` 60 (0 %).
 - Lo siguiente en `rmCells18` (perfil de la Vita): `oDarkerDarknessFogFX_Step_0` (script `lightnessStep`: circulos de luz en una
   superficie) 2.3 ms, `oMain_Draw_77` 1.7 ms, `oWater_Draw_0` 0.9 ms.
+
+## Rendimiento: luces sobre la oscuridad y draw_circle de una vez (02-12-2026, tarde)
+- `gml_Script_lightnessStep` (lo llama `oDarkerDarknessFogFX_Step_0`): sobre la superficie de oscuridad, por cada `parent_lightsource`
+  tres circulos rellenos (radios 40, 45 y 48, alfa `image_alpha`, `-0.25` y `-0.5`) con mezcla resta. Atajo nuevo (fuera del
+  repositorio) por el mismo envoltorio de enlazado que `pal_swap_set`; en `yyc.cpp` ahora es la macro `SCRIPT_WRAP(direccion)`
+  (cada script necesita su `-Wl,--wrap=F_xxx`). Lee y comprueba todas las variables antes de dibujar; si la superficie no existe,
+  la traducida (la crea). Capturas con `--det 7` identicas bit a bit con y sin el atajo (`VS_SINATAJO=lightnessStep`) en
+  `rmCells18` y `rmChurch12`.
+- `draw_circle` relleno: los 24 triangulos en una sola llamada a `gfx::tris` (antes un quad por triangulo con uno degenerado: los
+  mismos triangulos en el mismo orden, la mitad de vertices). Con el HUD reducido, por piezas como antes. Capturas identicas.
+- **Vita (segunda)**, mismo recorrido sin perfiladores: logica `rmCells18` 4.7 -> **3.6 ms**, `rmChurch13` 5.5 -> 4.2, `rmChurch12`
+  5.7 -> 5.2; las cuatro salas a 60 pasos/s. `rmCells18` aun pierde 12 % de frames por picos sueltos (peor frame ~47 ms), no por la
+  media (cpu 12 ms).

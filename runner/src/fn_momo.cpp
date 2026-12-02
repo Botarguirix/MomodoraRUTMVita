@@ -475,6 +475,18 @@ VS_FN(draw_circle) {
     // senos y cosenos de los N+1 angulos, una vez (los mismos valores: misma expresion k * 2 * M_PI / N; en la Vita eran ~38 us por circulo)
     static double cs[N + 1], sn[N + 1]; static bool init = false;
     if (!init) { for (int k = 0; k <= N; k++) { double t = k * 2 * M_PI / N; cs[k] = std::cos(t); sn[k] = std::sin(t); } init = true; }
+    // relleno: los N triangulos en una sola llamada (antes un quad por triangulo, con uno degenerado: mismos triangulos y en el mismo
+    // orden, los mismos pixeles, la mitad de vertices). Con el HUD reducido, por piezas como antes (el ancla se calcula por pieza).
+    if (!outline && !gfx::hudGet().on) {
+        float xy[N * 6]; uint32_t cc[N * 3]; float al[N * 3]; float fx = (float)x, fy = (float)y, fa = (float)g.drawAlpha;
+        for (int k = 0; k < N; k++) {
+            float* p = xy + k * 6;
+            p[0] = fx; p[1] = fy; p[2] = (float)(x + r * cs[k]); p[3] = (float)(y + r * sn[k]); p[4] = (float)(x + r * cs[k + 1]); p[5] = (float)(y + r * sn[k + 1]);
+            cc[k * 3] = cc[k * 3 + 1] = cc[k * 3 + 2] = g.drawColour; al[k * 3] = al[k * 3 + 1] = al[k * 3 + 2] = fa;
+        }
+        gfx::tris(-1, N * 3, xy, nullptr, cc, al);
+        return Value();
+    }
     for (int k = 0; k < N; k++) {
         float ax = (float)(x + r * cs[k]), ay = (float)(y + r * sn[k]), bx = (float)(x + r * cs[k + 1]), by = (float)(y + r * sn[k + 1]);
         if (outline) gfx::line(ax, ay, bx, by, g.drawColour, g.drawColour, (float)g.drawAlpha, 1);
