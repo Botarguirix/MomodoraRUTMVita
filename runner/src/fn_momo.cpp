@@ -342,6 +342,28 @@ static bool lineHits(Game& g, Instance* i, double x1, double y1, double x2, doub
     for (int k = (int)k0, e = (int)k1; k <= e; k++) { double u = (double)k / steps; if (g.pointInInstance(i, x1 + (x2 - x1) * u, y1 + (y2 - y1) * u)) return true; }
     return false;
 }
+// Para quien repite collision_line con muchos segmentos dentro de una misma caja [l,r]x[t,b] sin que nada se mueva entretanto
+// (atajos): las instancias del objetivo cuya caja toca esa zona, en el orden de collision_line (eachTarget), y la prueba de un
+// segmento contra esa lista (las mismas pruebas que collision_line: caja y puntos del segmento). Mismo resultado: una instancia
+// fuera de la zona no puede tocar ningun segmento contenido en ella.
+void momoLineCandidates(Game& g, Ctx& c, double target, bool notme, double l, double t, double r, double b, std::vector<Instance*>& out) {
+    out.clear();
+    g.eachTarget(target, c, [&](Instance* i) {
+        if (notme && i == c.self) return false;
+        double il, it, ir, ib; g.bbox(i, il, it, ir, ib);
+        if (!(r < il || l > ir || b < it || t > ib)) out.push_back(i);
+        return false;
+    });
+}
+double momoLineTest(Game& g, const std::vector<Instance*>& cand, double x1, double y1, double x2, double y2) {
+    double len = std::hypot(x2 - x1, y2 - y1); int steps = std::max(1, (int)std::ceil(len));
+    for (Instance* i : cand) {
+        double l, t, r, b; g.bbox(i, l, t, r, b);
+        if (std::max(x1, x2) < l || std::min(x1, x2) > r || std::max(y1, y2) < t || std::min(y1, y2) > b) continue;
+        if (lineHits(g, i, x1, y1, x2, y2, steps, l, t, r, b)) return (double)i->id;
+    }
+    return NOONE;
+}
 VS_FN(collision_line) {
     double x1 = a[0].num(), y1 = a[1].num(), x2 = a[2].num(), y2 = a[3].num(); bool notme = a[6].truthy();
     double len = std::hypot(x2 - x1, y2 - y1); int steps = std::max(1, (int)std::ceil(len));

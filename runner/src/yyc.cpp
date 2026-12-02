@@ -587,6 +587,16 @@ static bool fastGetUniform(uint32_t a, int n, uint32_t res) {
     uint32_t p = LD32(a + 4); if (rkind(p) != K_STRING) return false;
     outValue(res, Value(momoShaderGetUniform(*G, Value(sh), rstr(p)))); return true;
 }
+// ---- Integradas enganchadas por los atajos del juego (atajos_juego.inc) segun quien las llama: el enganche decide si atiende la
+// llamada (true, resultado en res) o la deja seguir por el camino normal (false). Solo se registran con los atajos activos.
+typedef bool (*LegacyHook)(Instance* self, Instance* other, uint32_t args, int argc, uint32_t res);
+static std::vector<LegacyHook> gLegacyHook;
+static int hookLegacy(const char* name, LegacyHook h) {
+    if (gLegacyHook.size() != gLegacyName.size()) gLegacyHook.assign(gLegacyName.size(), nullptr);
+    int m = 0;
+    for (size_t id = 0; id < gLegacyName.size(); id++) if (gLegacyName[id] == name && gLegacyScript[id] < 0) { gLegacyHook[id] = h; m++; }
+    return m;
+}
 static void initFastLegacy() {
     gFastLegacy.assign(gLegacyName.size(), nullptr);
     if (getenv("VS_SINRAPIDAS")) { logf("[yyc] ruta rapida de integradas desactivada\n"); return; }
@@ -614,6 +624,7 @@ static void legacy(CPU* c, bool script) {
         }
         rfresh(res); rsetReal(res, n); ret32(c, res); return;
     }
+    if (!script && id >= 0 && id < (int)gLegacyHook.size() && gLegacyHook[id] && gLegacyHook[id](self, other, args, argc, res)) { ret32(c, res); return; }
     if (!script && id >= 0 && id < (int)gFastLegacy.size() && gFastLegacy[id] && gFastLegacy[id](args, argc, res)) { ret32(c, res); return; }
     static std::vector<Value> pool[64]; static int lvl = 0; struct L { int& l; L(int& x) : l(x) { l++; } ~L() { l--; } } lg(lvl);
     std::vector<Value>& av = pool[lvl & 63]; av.clear(); for (int k = 0; k < argc; k++) av.push_back(toValue(LD32(args + 4 * k)));

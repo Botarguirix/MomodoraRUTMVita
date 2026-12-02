@@ -402,3 +402,22 @@ la misma huella del jugador en `rmForest01`, salvo lo aleatorio. Se corrigieron 
   aqui no cambia nada (11 instancias). Lo que si cuenta: probar solo los puntos del segmento que pueden caer en la caja de la
   instancia (fuera de ella `pointInInstance` da falso; rango con un paso de margen). PC: `collision_line` 0.64 -> 0.22 ms/frame,
   `oPress_Step_0` 1.39 -> 1.02; huella identica. Siguiente: medir en la Vita con `yycperfil`.
+
+## Rendimiento: prensas (`oPress_Step_0`) en las salas de la iglesia (02-12-2026)
+- Recorrido de la segunda Vita ordenado por coste: la peor sala era `rmChurch14` (7 pasos/s, logica 131 ms), seguida de `rmExile13`,
+  `rmChurch06` y `rmCity14` (esta por dibujo). En PC, `YYC_PERFIL` en `rmChurch14`: `oPress_Step_0` (26 prensas) 7.7 de 8.6 ms,
+  con ~10 600 `collision_line` por frame. La integrada en si cuesta poco (~0.2 us); el resto es el codigo traducido de cada vuelta
+  (lecturas de variables, operadores de `YYRValue`, puente de la llamada).
+- El bucle (desensamblado de Mac) mide la prensa hacia abajo: `self[192]` de 0 a 240, dos `collision_line` por vuelta (contra 335 y
+  contra el objeto 0), sale antes solo en un caso concreto y casi siempre da las 240 vueltas. Dentro del bucle no cambia nada salvo
+  `self[192]` y, como mucho una vez, un sonido con `self[723] = 1`.
+- Atajo (en `atajos_juego.inc`, fuera del repositorio): en la primera `collision_line` de una vuelta se simulan en C las vueltas
+  siguientes con las mismas pruebas hasta la vuelta final (la que rompe, la que suena o la ultima), se deja `self[192]` en ella y la
+  traducida sigue desde ahi. Infraestructura general en el repositorio: enganches de integradas segun quien llama
+  (`hookLegacy` en `yyc.cpp`) y `momoLineCandidates`/`momoLineTest` en `fn_momo.cpp` (candidatas calculadas una vez para toda la
+  zona de los segmentos, en el orden de `collision_line`).
+- **Huellas de `oPress_Step_0` identicas** con y sin el atajo (`VS_SINATAJO=oPress_Step`): 20 696 en `rmChurch14` y 17 017 con
+  `monkey` en `rmChurch06/14/12/08`, incluidas 946 con el sonido (`self[723] = 1`).
+- PC: logica de `rmChurch14` 9.2 -> 1.8 ms. **Vita (segunda)**: `rmChurch14` 7 -> 20 pasos/s (simulando con `collision_line`) ->
+  **50 pasos/s** con las candidatas precalculadas (logica 15.5 ms); `rmChurch06` 36 -> **60 pasos/s** (aun pierde 12 % de frames).
+- Pendiente: el resto de `oPress_Step_0` traducido en `rmChurch14` (logica 15.5 ms); `rmExile13` y `rmCity14` (dibujo).
