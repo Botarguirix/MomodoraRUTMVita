@@ -331,12 +331,12 @@ int main(int, char**) {
 
     bootMark("init ok");
     logf("[arranque] game.vsd: lectura %.0f ms, analisis %.0f ms\n", vs::gVsdReadMs, vs::gVsdParseMs);
-    if (sceIoGetstat((saveDir + "/yycperfil").c_str(), &st) >= 0) vs::gYycPerf = true;   // Momodora: perfilador de la logica traducida
+    if (vs::testFileExists(saveDir, "yycperfil")) vs::gYycPerf = true;   // Momodora: perfilador de la logica traducida
     if (sceIoGetstat((saveDir + "/prof").c_str(), &st) >= 0) game.prof = true; // perfilador: crea el archivo save/prof
     if (sceIoGetstat((saveDir + "/profphase").c_str(), &st) >= 0) { game.prof = true; vs::gProfPhaseOnly = true; } // fases + scripts con AOT
     if (sceIoGetstat((saveDir + "/proffases").c_str(), &st) >= 0) { game.prof = true; vs::gProfPhaseOnly = true; vs::gProfLight = true; } // solo fases
     if (sceIoGetstat((saveDir + "/perfverbose").c_str(), &st) >= 0) game.perfVerbose = true; // una linea [perf] por segundo
-    { if (sceIoGetstat((saveDir + "/profdibujo").c_str(), &st) >= 0) vs::gDrawProf = true; }
+    { if (vs::testFileExists(saveDir, "profdibujo")) vs::gDrawProf = true; }
     gAudioRun = true;
     // audio en el nucleo 1 (la mezcla no debe competir con la logica del nucleo 0)
     SceUID th = sceKernelCreateThread("vs_audio", audioThread, 0x10000100, 0x10000, 0, SCE_KERNEL_CPU_MASK_USER_1, nullptr);

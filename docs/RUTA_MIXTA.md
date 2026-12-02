@@ -459,4 +459,21 @@ la misma huella del jugador en `rmForest01`, salvo lo aleatorio. Se corrigieron 
 - **Vita (segunda)**, mismo recorrido de 400 frames por sala, antes -> despues:
   `rmChurch12` 44 -> **60 pasos/s** (dibujo 15.4 -> 7.5 ms, perdidos 87 -> 1.5 %), `rmCells18` 40 -> **49** (dibujo 18.4 -> 14.4 ms),
   `rmChurch13` 52 -> **60** (0 perdidos), `rmCourtyard` 60 (perdidos 38 -> **0 %**).
-- Pendiente: `rmCells18` (dibujo 14.4 ms, 75 % de frames perdidos).
+- Pendiente entonces: `rmCells18` (dibujo 14.4 ms, 75 % de frames perdidos); hecho en el apartado siguiente.
+
+## Rendimiento: puertas de niebla y cambios de mezcla repetidos (02-12-2026, tarde)
+- `rmCells18`: `oFogGate_Draw_0` era el evento mas caro. Cada puerta hace `with (oFogGateFX)` sobre ~130 particulas y el script
+  `drawFogGateFX` dibuja tres veces cada una (`draw_sprite_ext` con escalas `xs - k/2`, `xs - k` y `xs + k`, `k = self[298]`, alfa a la
+  mitad), con `texture_set_interpolation` y mezcla aditiva alrededor. Atajo nuevo (fuera del repositorio), como el del bosque.
+  Capturas con `--det 7` identicas bit a bit con y sin el atajo (`VS_SINATAJO=oFogGate`).
+- `gfx::setBlend`/`setBlendExt`: si la mezcla no cambia, ni se vacia el lote ni se llama a GL. Los Draw del juego ponen
+  `draw_set_blend_mode(1)` y `(0)` por instancia; en la Vita costaba ~26 us por llamada. El estado de mezcla solo se cambia por
+  `applyBlend`, que ahora tambien se llama al iniciar (GL empieza con `ONE, ZERO`). Capturas identicas bit a bit con y sin el cambio en
+  el menu, `rmForest01`, `rmCells18`, `rmChurch12` y `rmCourtyard`.
+- `save/yycperfil` y `save/profdibujo` en la Vita valen tambien con sufijo (`yycperfil_0815`), como los demas archivos de prueba:
+  vita-agent no deja volver a crear un nombre del que se movio otro. Cuidado: un perfilador olvidado activo cuesta ~4 pasos/s en
+  `rmChurch12` (se vio en dos pasadas).
+- **Vita (segunda)**, mismo recorrido sin perfiladores: `rmCells18` 49 -> **60 pasos/s** (perdidos 75 -> 11.5 %, dibujo 14.4 -> 7.9 ms);
+  `rmChurch12` 60 (1.2 %), `rmChurch13` 60 (0 %), `rmCourtyard` 60 (0 %).
+- Lo siguiente en `rmCells18` (perfil de la Vita): `oDarkerDarknessFogFX_Step_0` (script `lightnessStep`: circulos de luz en una
+  superficie) 2.3 ms, `oMain_Draw_77` 1.7 ms, `oWater_Draw_0` 0.9 ms.

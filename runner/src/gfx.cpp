@@ -128,6 +128,7 @@ static std::vector<Vtx> gBatch;
 static int gBatchTex = -2;
 static bool gLinear = false, gRepeat = false;
 static int gBlendSrc = GL_SRC_ALPHA, gBlendDst = GL_ONE_MINUS_SRC_ALPHA, gBlendEq = 0;
+static void applyBlend();
 
 #if !defined(__vita__)
 typedef void (*PFN_CompTex)(GLenum, GLint, GLenum, GLsizei, GLsizei, GLint, GLsizei, const void*);
@@ -403,6 +404,7 @@ void init(const std::string& texDir, size_t budget) {
     gWhite = upload(w, 1, 1);
     glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE); glDisable(GL_DEPTH_TEST);
     glEnable(GL_BLEND); glEnable(GL_TEXTURE_2D);
+    applyBlend();   // GL empieza con (ONE, ZERO): que coincida con el estado guardado (setBlend no toca GL si no cambia)
     glEnableClientState(GL_VERTEX_ARRAY); glEnableClientState(GL_TEXTURE_COORD_ARRAY); glEnableClientState(GL_COLOR_ARRAY);
 #if !defined(__vita__)
     pglBlendEquation = (PFN_BlendEquation)SDL_GL_GetProcAddress("glBlendEquation");
@@ -754,16 +756,19 @@ static void applyBlend() {
 #endif
 }
 
+// el estado de mezcla solo se toca aqui (setBlend/setBlendExt/copyForSelfDraw, siempre por applyBlend): si no cambia, ni se vacia el
+// lote ni se llama a GL (los Draw del juego ponen draw_set_blend_mode(1) y (0) por instancia; en la Vita eran ~26 us por llamada)
+static void setBlendState(int eq, GLenum src, GLenum dst) {
+    if (eq == gBlendEq && (int)src == gBlendSrc && (int)dst == gBlendDst) return;
+    flush(); gBlendEq = eq; gBlendSrc = src; gBlendDst = dst; applyBlend();
+}
 void setBlend(int mode) {
-    flush();
-    gBlendEq = 0;
     switch (mode) {
-        case 1: gBlendSrc = GL_SRC_ALPHA; gBlendDst = GL_ONE; break;                  // bm_add
-        case 2: gBlendSrc = GL_SRC_ALPHA; gBlendDst = GL_ONE_MINUS_SRC_COLOR; break;  // bm_max (GMS1)
-        case 3: gBlendSrc = GL_ZERO; gBlendDst = GL_ONE_MINUS_SRC_COLOR; break;       // bm_subtract
-        default: gBlendSrc = GL_SRC_ALPHA; gBlendDst = GL_ONE_MINUS_SRC_ALPHA; break;
+        case 1: setBlendState(0, GL_SRC_ALPHA, GL_ONE); break;                  // bm_add
+        case 2: setBlendState(0, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_COLOR); break;  // bm_max (GMS1)
+        case 3: setBlendState(0, GL_ZERO, GL_ONE_MINUS_SRC_COLOR); break;       // bm_subtract
+        default: setBlendState(0, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); break;
     }
-    applyBlend();
 }
 
 static GLenum gmBlend(int b) {
@@ -775,7 +780,7 @@ static GLenum gmBlend(int b) {
     }
 }
 
-void setBlendExt(int s, int d) { flush(); gBlendEq = 0; gBlendSrc = gmBlend(s); gBlendDst = gmBlend(d); applyBlend(); }
+void setBlendExt(int s, int d) { setBlendState(0, gmBlend(s), gmBlend(d)); }
 void setFilter(bool linear) { if (linear != gLinear) { flush(); gLinear = linear; } }
 void setRepeat(bool r) { if (r != gRepeat) { flush(); gRepeat = r; } }
 
