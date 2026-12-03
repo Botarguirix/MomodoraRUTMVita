@@ -545,3 +545,20 @@ la misma huella del jugador en `rmForest01`, salvo lo aleatorio. Se corrigieron 
   un frame de cada 6 tarda ~14,6 ms en dibujarse, ~10 ms de ellos en la fase de GUI; ningun objeto del Draw GUI (ni Begin/End) pasa de
   1,5 ms, asi que es espera a la GPU (el registro la marca GPU-bound, 10,3 ms de espera). El relleno de quads es pequeno: ~2,5 pantallas
   por frame (1,6-1,9 del Post Draw de `oMain`, 0,4 de `parallax_ob2`). Causa sin resolver; no es el relleno de pixeles de los sprites.
+
+## Textos en blanco y menú de trucos ilegible en la Vita (02-12-2026, noche) ✅ visto en la Vita
+- **Síntoma** (el usuario, jugando): sin letras en ningún sitio ("A:  S:" sin "Confirm"/"Cancel", cuadros de diálogo con garabatos) y el menú
+  TRUCOS sin opciones legibles. Solo se veía el texto fijo del código (`v1.07`, `©2010-2021 Bombservice`, cifras).
+- **Causa 1:** `ux0:data/momodora/game/` solo tenía `music/`; faltaba `language/*/sentences.msf` (los textos del juego, que lee el propio juego).
+  Con una cadena vacía la fuente no tenía nada que dibujar. Diagnóstico con un registro temporal de cada cadena distinta (0 glifos sin
+  mapear en la Vita, pero cadenas vacías). Arreglo: subir `language/` (11 idiomas, 468 KB) y `game.ini`; `tools/mixta/subir_datos.sh` ya los sube.
+- **Causa 2:** los menús del runner (TRUCOS, MODS, contador) usan la fuente 0 del juego con escalas pensadas para la de Valdis (~40 px de
+  alto); la de Momodora mide ~12 px y salían de 3–5 px. `overlayText` ahora escala la letra a la altura prevista cuando es Momodora.
+- Capturas de la Vita (pausa con "EQUIPMENT", "A: Confirm  S: Cancel"; TRUCOS con "Modo dios", "Ir a sala", "Mostrar rendimiento", "Cerrar").
+- **Campanas:** el golpe funciona en la Vita (suena, sale la ayuda y el aviso "Pray" al ponerse delante); lo que parecía fallo era el cuadro de
+  texto en blanco. Falta comprobar que se guarda la partida (sin tocar la partida del usuario).
+- **Pausa:** `instance_deactivate_all` no se respetaba (el mundo seguía corriendo con los sólidos invisibles y Kaho caía): ahora las
+  instancias desactivadas no ejecutan eventos, ni se dibujan, ni aparecen en colisiones. Probado en PC (rmForest05, rmChurch12); en la Vita
+  la pausa abre y cierra sin fallos, pero no se probó caminando después.
+- Herramientas: `keys.txt` acepta botones del mando (`at F 265` = Start) y `pos SALA RETRASO X Y` (mueve a Kaho); `VS_BUSCAR=Objeto` lista
+  las salas con ese objeto. Botones del agente: `L` y `R` (no `L1`/`R1`).

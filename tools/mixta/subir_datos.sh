@@ -15,7 +15,7 @@ up() {   # origen destino
     done
     echo "FALLO $2"; tail -3 /tmp/up.log; return 1
 }
-for d in "$R" "$R/save" "$R/vsdata" "$R/vsdata/tex" "$R/vsdata/snd" "$R/vsdata/shaders" "$R/game" "$R/game/music"; do mk "$d"; done
+for d in "$R" "$R/save" "$R/vsdata" "$R/vsdata/tex" "$R/vsdata/snd" "$R/vsdata/shaders" "$R/game" "$R/game/music" "$R/game/language"; do mk "$d"; done
 up "$MAC/MacOS/MomodoraRUtM" "$R/MomodoraRUtM"
 [ "${1:-}" = solo_exe ] && exit 0
 V=$P/work/mixta/vsdata_full/vsdata
@@ -23,6 +23,8 @@ up "$V/game.vsd" "$R/vsdata/game.vsd"
 [ -f "$V/vdx4.ok" ] && up "$V/vdx4.ok" "$R/vsdata/vdx4.ok"
 for f in "$V"/shaders/*; do up "$f" "$R/vsdata/shaders/$(basename "$f")"; done
 for f in "$V"/tex/*; do up "$f" "$R/vsdata/tex/$(basename "$f")"; done
+for d in "$MAC"/Resources/language/*; do l=$(basename "$d"); mk "$R/game/language/$l"; up "$d/sentences.msf" "$R/game/language/$l/sentences.msf"; done   # textos del juego: sin ellos todo sale en blanco
+up "$MAC/Resources/game.ini" "$R/game/game.ini"
 for f in "$MAC"/Resources/music/*; do up "$f" "$R/game/music/$(basename "$f")"; done
 for f in "$V"/snd/*; do up "$f" "$R/vsdata/snd/$(basename "$f")"; done
 echo SUBIDA_TERMINADA

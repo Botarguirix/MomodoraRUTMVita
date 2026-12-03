@@ -134,7 +134,7 @@ void monkeyStep(Game& g) {
 // Codigo 256+N = boton N del mando (265 = Start).
 // Lineas: "at FRAME TECLA" o "onroom SALA RETRASO TECLA" (codigos de tecla de GMS: 68 = D, 39 = derecha, 13 = Enter).
 // Cada linea se dispara una sola vez (onroom: RETRASO frames despues de entrar en SALA).
-struct KeyEv { bool onroom = false; int room = -1, at = 0, key = 0; bool done = false; };
+struct KeyEv { bool onroom = false, pos = false; int room = -1, at = 0, key = 0, x = 0, y = 0; bool done = false; };
 std::vector<KeyEv> gKeys; int gKeyHold[288] = {}; int gKeysRoomAt = -1, gKeysLastRoom = -1;
 void keysInit(Game& g, const std::string& saveDir) {
     FILE* f = std::fopen(testPath(saveDir, "keys.txt").c_str(), "r");
@@ -143,6 +143,10 @@ void keysInit(Game& g, const std::string& saveDir) {
     while (std::fscanf(f, "%127s", w) == 1) {
         KeyEv e;
         if (!std::strcmp(w, "at") && std::fscanf(f, "%d %d", &e.at, &e.key) == 2) gKeys.push_back(e);
+        else if (!std::strcmp(w, "pos") && std::fscanf(f, "%127s %d %d %d", room, &e.at, &e.x, &e.y) == 4) {   // pos SALA RETRASO X Y: mueve a oPlayer
+            e.onroom = true; e.pos = true; e.room = roomByName(g, room);
+            if (e.room >= 0) gKeys.push_back(e); else logf("[teclas] sala desconocida: %s%c", room, 10);
+        }
         else if (!std::strcmp(w, "onroom") && std::fscanf(f, "%127s %d %d", room, &e.at, &e.key) == 3) {
             e.onroom = true; e.room = roomByName(g, room);
             if (e.room >= 0) gKeys.push_back(e); else logf("[teclas] sala desconocida: %s\n", room);
@@ -161,6 +165,11 @@ void keysStep(Game& g) {
     for (auto& e : gKeys) {
         if (e.done) continue;
         bool fire = e.onroom ? (g.room == e.room && g.frame - gKeysRoomAt >= e.at) : g.frame >= e.at;
+        if (fire && e.pos) {
+            e.done = true; int o = objByName(g, "oPlayer");
+            if (o >= 0) for (Instance* in : g.instancesOf(o)) { in->x = e.x; in->y = e.y; geomTouchObj(in->obj); gGeomEpoch++; }
+            logf("[teclas] frame %d oPlayer a %d,%d%c", g.frame, e.x, e.y, 10); continue;
+        }
         if (fire) { e.done = true; if (e.key > 0 && e.key < 288) gKeyHold[e.key] = 6; logf("[teclas] frame %d tecla %d\n", g.frame, e.key); }
     }
     // como una tecla fisica: entra en el siguiente inputBeginFrame (tambien vk_anykey, que pide el titulo)
