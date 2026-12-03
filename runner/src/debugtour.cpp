@@ -144,6 +144,12 @@ void keysInit(Game& g, const std::string& saveDir) {
         std::string tp = testPath(saveDir, "textofuente");
         if (!tp.empty()) if (FILE* tf = std::fopen(tp.c_str(), "r")) { int fi = -1; double m = 1; if (std::fscanf(tf, "%d %lf", &fi, &m) >= 1) { gTextoFuente = fi; gTextoMult = m; } std::fclose(tf); }
     }
+    if (const char* sc = std::getenv("VS_SALASCON")) {   // pruebas (PC): salas que traen (en su definicion) alguno de esos objetos "a,b,c"
+        std::string l = sc; size_t q = 0; std::vector<int> ids;
+        while (q <= l.size()) { size_t w = l.find(',', q); if (w == std::string::npos) w = l.size(); int o = objByName(g, l.substr(q, w - q)); if (o >= 0) ids.push_back(o); q = w + 1; }
+        for (auto& r : g.d.rooms) for (auto& bg : r.bgs) if (bg.enabled && bg.foreground) logf("[salascon] %s: fondo en primer plano bg %d %s (%d,%d) vel %d,%d%c", r.name.c_str(), bg.bg, bg.bg >= 0 && bg.bg < (int)g.d.backgrounds.size() ? "" : "?", bg.x, bg.y, bg.hspeed, bg.vspeed, 10);
+        for (auto& r : g.d.rooms) { std::string t; for (auto& in : r.insts) for (int o : ids) if (in.obj == o) { t += " " + g.d.objects[o].name; break; } if (!t.empty()) logf("[salascon] %s:%s%c", r.name.c_str(), t.c_str(), 10); }
+    }
     {   // save/verinst_XX (texto: nombre del objeto)
         std::string vp = testPath(saveDir, "verinst");
         if (!vp.empty()) if (FILE* vf = std::fopen(vp.c_str(), "r")) { char nb[128] = {}; if (std::fscanf(vf, "%127s", nb) == 1) gVerInstObj = nb; std::fclose(vf); }
