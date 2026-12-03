@@ -462,6 +462,7 @@ int main(int, char**) {
         bool cheatPause = vs::cheatsInput(game, cb);
         uint64_t t0 = sceKernelGetProcessTimeWide();
         if (!cheatPause) {
+            vs::keysApplyPad(game);
             game.inputBeginFrame();
             vs::debugTourBeforeStep(game);
             gSampPhase = 1;

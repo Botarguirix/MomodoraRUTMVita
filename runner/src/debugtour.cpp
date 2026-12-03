@@ -30,6 +30,8 @@ extern long gWarnCount;   // vm.cpp: avisos distintos emitidos
 extern bool gMomoDraw;    // fn_draw.cpp: Momodora (ruta mixta)
 void geomTouchObj(int obj); extern uint64_t gGeomEpoch;   // runtime.cpp
 
+std::string gVerInstObj;   // save/verinst_XX: objeto cuyas instancias se anotan
+std::string gLogColObj;   // objeto cuyas colisiones se anotan (runtime.cpp)
 namespace {
 struct Stats {
     int frames = 0, over = 0, maxInst = 0;
@@ -137,6 +139,14 @@ void monkeyStep(Game& g) {
 struct KeyEv { bool onroom = false, pos = false; int room = -1, at = 0, key = 0, x = 0, y = 0; bool done = false; };
 std::vector<KeyEv> gKeys; int gKeyHold[288] = {}; int gKeysRoomAt = -1, gKeysLastRoom = -1;
 void keysInit(Game& g, const std::string& saveDir) {
+    {   // save/verinst_XX (texto: nombre del objeto)
+        std::string vp = testPath(saveDir, "verinst");
+        if (!vp.empty()) if (FILE* vf = std::fopen(vp.c_str(), "r")) { char nb[128] = {}; if (std::fscanf(vf, "%127s", nb) == 1) gVerInstObj = nb; std::fclose(vf); }
+    }
+    {   // save/logcol_XX (texto: nombre del objeto): anota sus colisiones (como VS_LOGCOL del PC)
+        std::string lp = testPath(saveDir, "logcol");
+        if (!lp.empty()) if (FILE* lf = std::fopen(lp.c_str(), "r")) { char nb[128] = {}; if (std::fscanf(lf, "%127s", nb) == 1) gLogColObj = nb; std::fclose(lf); }
+    }
     FILE* f = std::fopen(testPath(saveDir, "keys.txt").c_str(), "r");
     if (!f) return;
     char w[128], room[128];
@@ -156,6 +166,18 @@ void keysInit(Game& g, const std::string& saveDir) {
     logf("[teclas] %d pulsaciones programadas\n", (int)gKeys.size());
 }
 void keysStep(Game& g) {
+    if (const char* hj = std::getenv("VS_HIJOS")) {   // pruebas: objetos cuyo padre es ese
+        static bool hecho = false; int o = objByName(g, hj);
+        if (!hecho && o >= 0) { hecho = true; std::string l; for (size_t k = 0; k < g.d.objects.size(); k++) if (g.d.objects[k].parent == o) l += g.d.objects[k].name + "(" + std::to_string(k) + ") "; logf("[hijos] %s (%d): %s%c", hj, o, l.c_str(), 10); }
+    }
+    const char* obv = std::getenv("VS_VERINST"); if (!obv && !gVerInstObj.empty()) obv = gVerInstObj.c_str();
+    if (const char* ob = obv) {   // pruebas (PC o save/verinst_XX): estado de las instancias de un objeto en cada frame que cambia (alarmas, posicion)
+        static std::string ult; int o = objByName(g, ob);
+        if (o >= 0) for (Instance* in : g.instancesOf(o)) {
+            char b[200]; std::snprintf(b, sizeof b, "x %g y %g a0 %g a1 %g a2 %g a3 %g spr %d img %g", (double)in->x, (double)in->y, (double)in->alarm[0], (double)in->alarm[1], (double)in->alarm[2], (double)in->alarm[3], in->sprite, (double)in->image_index);
+            if (ult != b) { ult = b; logf("[inst] f%d %s id %d %s%c", g.frame, ob, in->id, b, 10); }
+        }
+    }
     if (const char* bus = std::getenv("VS_BUSCAR")) {   // pruebas (PC): anota las salas que tienen una instancia de ese objeto (nombre exacto)
         static int ult = -1;
         if (g.room != ult && g.frame > 2) { ult = g.room; int n = 0; for (auto& p : g.insts) if (p->alive && g.d.objects[p->obj].name == bus) { n++; logf("[buscar] %s: %s (obj %d) en %g,%g%c", g.d.rooms[g.room].name.c_str(), bus, p->obj, (double)p->x, (double)p->y, 10); } }
@@ -307,6 +329,11 @@ void debugTourInit(Game& g, const std::string& saveDir) {
 }
 
 void cheatsStep(Game& g);
+// Vita: la lectura del mando pisa gpBtn en cada frame antes de inputBeginFrame, asi que lo inyectado por keysStep (que llega
+// despues) nunca se veia. Se llama justo despues de leer el mando: reaplica los botones del mando que keys.txt mantiene pulsados.
+void keysApplyPad(Game& g) {
+    for (int k = 256; k < 288; k++) if (gKeyHold[k] > 0) { g.in.gpBtn[k - 256] = true; g.in.gpConnected = true; }
+}
 void debugTourBeforeStep(Game& g) {
     bossRushStep(g);
     keysStep(g);

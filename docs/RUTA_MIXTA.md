@@ -562,3 +562,16 @@ la misma huella del jugador en `rmForest01`, salvo lo aleatorio. Se corrigieron 
   la pausa abre y cierra sin fallos, pero no se probó caminando después.
 - Herramientas: `keys.txt` acepta botones del mando (`at F 265` = Start) y `pos SALA RETRASO X Y` (mueve a Kaho); `VS_BUSCAR=Objeto` lista
   las salas con ese objeto. Botones del agente: `L` y `R` (no `L1`/`R1`).
+
+## Campanas que no guardaban: `event_inherited` en eventos de colisión (02-12-2026, noche) ✅ visto en la Vita
+- Síntoma: golpear una campana (`oSaveBell`) no guardaba. `oSaveBell_Collision_4` empieza con `event_inherited` y solo sigue si
+  `self.var#0x48 > 0`; esa casilla la pone `enemyHit`, que llama el `oEnemy_Collision_4` del padre (`oSaveBell` hereda de `oEnemy`).
+- Causa: el runner ejecutaba los eventos de colisión con `call(e.code, …)` sin apilar el evento en `evStack`, y `event_inherited`
+  (que busca el evento del padre con esa pila) volvía sin hacer nada. Los demás eventos sí pasaban por `fireEvent`, que la apila.
+- Arreglo: `runtime.cpp` apila `{dueño, EV_COLLISION, objetivo}` alrededor de la llamada. En PC y en la Vita: tras el golpe,
+  `[juego] Creating save file` ~11 frames después y el `slot1.sav` pasa a `rmForest05`. Afecta a todo evento de colisión que herede
+  (enemigos, interruptores, palancas): conviene revisar el primer jefe (ciempiés) con esto.
+- Herramientas de prueba nuevas: `save/logcol_XX` (texto: objeto; anota sus colisiones, como `VS_LOGCOL` en PC), `save/verinst_XX`
+  (objeto cuyas instancias se anotan por frame, como `VS_VERINST`), y los botones del mando de `keys.txt` (256+N) ahora llegan en la
+  Vita: la lectura del mando pisaba `gpBtn` antes de `inputBeginFrame`; `keysApplyPad` los reaplica tras leerlo.
+- La partida del usuario se copió antes (`work/vita_save_copia/antes_campana/`) y se restauró después (verificada con `cmp`).

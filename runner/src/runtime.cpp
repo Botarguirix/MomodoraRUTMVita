@@ -321,6 +321,7 @@ void gpuDbgCall(const std::string& name, const Value* a, int n, bool after) {
     std::string s = "    " + name + "("; for (int k = 0; k < n; k++) { if (k) s += ","; s += a[k].toString(); } s += ")\n";
     gpuDbgWrite(*gGame, s.c_str());
 }
+extern std::string gLogColObj;   // debugtour.cpp
 std::vector<int> gSinDibujo;   // diagnostico (save/sindibujo): objetos cuyo evento Draw no se ejecuta
 bool Game::fireEvent(Instance* inst, int type, uint32_t sub, Instance* other) {
     if (!gSinDibujo.empty() && type == EV_DRAW && inst) for (int o : gSinDibujo) if (inst->obj == o) return true;
@@ -1288,7 +1289,10 @@ void Game::step() {
                     haveBB = false; // i puede moverse (solido): recalcular
                     if (o->solid || i->solid) { i->x = i->xprev; i->y = i->yprev; gGeomEpoch++; geomTouchObj(i->obj); }
                     EvRef e = findEvent(i->obj, EV_COLLISION, target);
-                    if (e.code >= 0 && !eventBlocked(i, EV_COLLISION)) { Ctx c{i, o}; call(e.code, c, nullptr, 0); }
+                    if (e.code >= 0 && !eventBlocked(i, EV_COLLISION)) {
+                        static const char* lc0 = std::getenv("VS_LOGCOL"); static int nlc = 0; const char* lc = lc0 ? lc0 : gLogColObj.empty() ? nullptr : gLogColObj.c_str();   // pruebas: anota las colisiones de ese objeto
+                        if (lc && nlc < 60 && d.objects[i->obj].name == lc) { nlc++; { double l1, t1, r1, b1, l2, t2, r2, b2; bbox(i, l1, t1, r1, b1); bbox(o, l2, t2, r2, b2); logf("[colision] f%d %s (obj %d) caja %g,%g-%g,%g spr %d con %s (obj %d) caja %g,%g-%g,%g spr %d x %g y %g%c", frame, lc, i->obj, l1, t1, r1, b1, i->sprite, d.objects[o->obj].name.c_str(), o->obj, l2, t2, r2, b2, o->sprite, (double)o->x, (double)o->y, 10); } }
+                        evStack.push_back({e.owner, EV_COLLISION, target}); Ctx c{i, o}; call(e.code, c, nullptr, 0); evStack.pop_back(); }   // apilado: event_inherited busca el evento del padre
                 }
             };
             // Muchas instancias (cada enemigo contra los ~320 block_normal de sewer_11): la rejilla del objeto da, en
