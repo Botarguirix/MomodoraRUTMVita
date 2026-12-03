@@ -19,6 +19,7 @@ void yycDumpState(int frame);   // depuracion (VS_DUMPYY)
 uint64_t yycHashSlots(uint64_t h, const Instance* i);   // huella de estado: casillas de usuario de la instancia
 void yycPerfFrame(int frame);               // perfilador: informe cada 300 frames
 extern bool gYycPerf;
+extern double gYycLentoUs;   // umbral de "evento lento" (us), 0 = el de siempre
 extern bool gYycSinAtajos;
 extern bool gYycSinGolpes;   // modo pruebas: playerHit/playerHurt no hacen nada (lo activa el modo dios)
 bool yycGlobalGet(int slot, double& v);   // global del juego por casilla (solo reales)

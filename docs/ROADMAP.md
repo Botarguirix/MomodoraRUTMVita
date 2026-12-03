@@ -32,8 +32,26 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
   `collision_line`) deja `rmPaint12B` **15,8 % → 0 %** (lógica 10,4 → 2,1 ms); `updateMap` + `scrMapAchievement` (se redibuja el mapa
   entero en cada cambio de casilla: ~32 ms, un tirón de 1–2 frames en todo el juego) deja `rmPaint22` **4,7 % → 0,2 %** (lógica máx.
   33,1 → 9,6 ms). Ambos idénticos en PC (hashes, captura; `updateMap` además superficie, contador y rejilla con el mapa entero marcado).
-- **Siguen:** `rmForest15` 22,6 % (714 instancias, lógica 8,6 ms repartida), `rmExile20` 6,3 % (picos de lógica de 13,7 ms).
-- **Siguiente:** perfil de lógica en `rmForest15` y `rmExile20`; F2 (visuales); F5 (suspender/reanudar). Al final del
+- `stepPhysicsProjectile` (avance píxel a píxel de flechas y proyectiles, también los de Kaho): los picos de `rmExile20` eran
+  ráfagas de flechas de trampa cada 200 frames (~0,7 ms por flecha). `rmExile20` **6,3 % → 1,2 %** (lógica media/máx.
+  3,8/13,7 → 2,8/7,9 ms). PC: hashes y captura iguales; 8000 llamadas reales y 5600 casos preparados (sobre enemigos, 40 px,
+  s43 = s44 = 1; 4225 con choque) idénticos a la traducida desde el mismo estado.
+- **Runtime:** en cada fase del paso (Begin/Step/End, alarmas, teclado, fuera de sala, colisiones) se saltan las instancias cuyo
+  objeto no tiene el evento sin leer la instancia (lista contigua de objetos por frame, máscara de alarmas por objeto). Hashes
+  idénticos en PC (5 salas × 260). `rmForest15` **22–27 % → 21 %** (lógica 8,6 → 8,2 ms; alarmas 522 → 384 µs, End Step 184 → 111).
+- **Sigue:** `rmForest15` 21 %, CPU 15,3 ms (lógica 8,2 + dibujo 7,0). Lo que queda está repartido; lo más caro corre en todas las salas:
+  `oMain_Draw_77` (Post Draw, superficie de luz) 1,5 ms, `oPlayer_Step_1` (Begin Step: casi toda la fase de 1,5 ms) 1,3 ms,
+  `oImp_Step`/`oMain_Step` ~0,55 ms, `parallax_ob_Draw` 0,44 ms; eventos de dibujo 4,4–5,3 ms en total.
+- **Herramientas:** `tools/mixta/muestras.py` (resuelve `--sample` del runner de PC a funciones gml); en la Vita, un número dentro de
+  `save/yycperfil` es el umbral de «evento lento» en µs.
+- **Medido en la Vita (cronómetro de scripts, ya retirado):** de `oMain_Draw_77`, `mainDrawHUD` se lleva 0,9 ms (~40 llamadas de dibujo:
+  textos, sprites, mezcla; cada una cuesta por el vaciado de lote de vitaGL); de `oPlayer_Step_1` los scripts suman ~0,4 ms y el resto
+  es el cuerpo del propio evento (2300 llamadas). No hay un atajo barato: el resto de F3 queda como mejora menor.
+- **F2 revisado (Vita frente a PC):** `rmForest15` sin rayos ni estela (se fue con el borrado de las salas sin fondo, 3af6ae1); Kaho
+  normal en `rmWinterForest01` y `03`. La figura roja de `rmWinterForest01` es `oHellBarrier` (barrera del juego, confirmado por el
+  usuario) y el rosa del `oJumpPad` es su color propio (paleta 0 de `oLightingController`, igual en PC). Sin fallos visuales abiertos.
+- Nuevo para F3: `rmWinterForest03` 16,5 % perdidos en la Vita (lógica 8,1 + dibujo 7,4 ms, 613 instancias).
+- **Siguiente:** F5 (suspender/reanudar, respaldo de partidas, sesión larga); `rmWinterForest03`; (visuales); F5 (suspender/reanudar). Al final del
   proyecto, probar en las dos Vitas (PCH-1010 y PCH-1101).
 - **Controles:** mapeo del usuario (5.1). **TRUCOS:** fuente y tamaño del texto al momento (la original se ve borrosa); pendiente de que
   el usuario elija en la Vita.
@@ -56,7 +74,7 @@ las salas a 60 pasos/s; `rmForest15` 55), menú TRUCOS/recorrido/modo dios ✅, 
 | Fase | Qué | Cómo se comprueba |
 |---|---|---|
 | **F1 Fallos de lógica en todo el juego** | Recorrido de las 273 salas en la Vita buscando `FALLO`/`FALTA` en el registro (el cofre solo salió jugando); revisar `rmWinterForest01/02_Create` | Registro sin FALLO, una línea por sala. **02-12:** PC 243 salas 0 FALLO; Vita 183 salas seguidas (48 → rmCastle25) 0 FALLO tras arreglar el cuelgue de GPU por framebuffers; faltan las salas 184-194 y las 0-47 de un tirón |
-| **F2 Fallos visuales** | Rayos amarillos/arrastre en `rmForest15` (solo Vita), Kaho rosa en las salas de nieve | Capturas de la Vita frente a PC |
+| **F2 Fallos visuales** | ✅ 03-12: revisados `rmForest15` y las salas de invierno, sin fallos (ver arriba). Pendiente lo que salga jugando | Capturas de la Vita frente a PC |
 | **F3 Rendimiento resto de zonas** | Medir las zonas fuera del bosque; `rmForest15` 55 → 60 (`oPlayer/oMonkey_Draw` por `pal_swap_set`, `oMonkey_Step`, `oMain_Draw_77`), atajo de `oCentipedeLimb_Step` | `[recorrido]` a 60 pasos/s sin frames perdidos |
 | **F4 Fidelidad M4 ampliada** | Huella frente al original en salas con enemigos, jefes, guardar/cargar; mismo generador aleatorio | Huellas idénticas |
 | **F5 Jugable de principio a fin** | Suspender/reanudar, respaldo de partidas, opciones de escalado, sesión larga (memoria) | Partida a mano del usuario (7.x) |

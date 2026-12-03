@@ -28,6 +28,7 @@ extern ModsCfg gMods;
 // Archivo de prueba en save/ con su nombre exacto o con sufijo "_xxx" antes de la extension (ver debugtour.cpp)
 void keysApplyPad(Game& g);   // main_vita.cpp: botones del mando que keys.txt mantiene pulsados, tras leer el mando real
 bool testFileExists(const std::string& saveDir, const std::string& base);
+std::string testFilePath(const std::string& saveDir, const std::string& base);   // ruta del archivo de prueba activo (el mas nuevo con sufijo)
 // Botones de hombro del panel trasero para un toque en (x, y) del panel (0..1919 x 0..1087): 1 = L1, 2 = R1, 0 = nada
 int rearTouchZone(int x, int y);
 }

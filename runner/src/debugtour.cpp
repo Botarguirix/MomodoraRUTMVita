@@ -99,6 +99,7 @@ std::string testPath(const std::string& dir, const std::string& base) {
 bool testExists(const std::string& dir, const std::string& base) { return !testPath(dir, base).empty(); }
 }  // namespace (reabierto abajo)
 bool testFileExists(const std::string& dir, const std::string& base) { return testExists(dir, base); }
+std::string testFilePath(const std::string& dir, const std::string& base) { return testPath(dir, base); }
 bool isMenuRoomPub(const std::string& n) { return isMenuRoom(n); }   // bossrush.cpp (modo Nivel 1)
 namespace {
 
@@ -433,6 +434,21 @@ void debugTourBeforeStep(Game& g) {
 }
 
 void debugTourAfterFrame(Game& g, double stepMs, double drawMs, double frameMs) {
+    if (static const char* co = std::getenv("VS_CUENTA_OBJ"); co && g.frame == std::atoi(co)) {   // pruebas (PC): instancias por objeto
+        std::map<int, int> n; int tot = 0;
+        if (const char* on = std::getenv("VS_OBJN")) { int k = std::atoi(on); logf("[cuenta] objeto %d = %s%c", k, k >= 0 && k < (int)g.d.objects.size() ? g.d.objects[k].name.c_str() : "?", 10); }
+        for (auto& p : g.insts) if (p->alive) { n[p->obj]++; tot++; }
+        std::vector<std::pair<int, int>> v(n.begin(), n.end());
+        std::sort(v.begin(), v.end(), [](auto& a, auto& b) { return a.second > b.second; });
+        logf("[cuenta] frame %d sala %s: %d instancias (activas o no), %d objetos%c", g.frame, g.d.rooms[g.room].name.c_str(), tot, (int)v.size(), 10);
+        for (auto& [o, k] : v) {
+            const auto& f = g.fastEv[o];
+            logf("[cuenta] %5d %-34s step %d begin %d end %d draw %d%c", k, g.d.objects[o].name.c_str(), f[0].code >= 0, f[1].code >= 0, f[2].code >= 0, f[3].code >= 0, 10);
+            if (k <= 3) for (auto& p : g.insts) if (p->alive && p->obj == o)   // posicion y sprite de los objetos sueltos
+                logf("[cuenta]         x %.0f y %.0f sprite %s visible %d activa %d%c", (double)p->x, (double)p->y,
+                     p->sprite >= 0 && p->sprite < (int)g.d.sprites.size() ? g.d.sprites[p->sprite].name.c_str() : "-", (int)p->visible, (int)p->active, 10);
+        }
+    }
     {   // diagnostico (save/surfstress N [modo] [porframe]): crea y borra N superficies (limpias) esperando a la GPU tras cada
         // una; anota cada numero en save/surfstress.log en el acto. modo 0: crear y borrar de verdad; 1: reutilizacion normal
         // (320x240); 2: reutilizacion con tamanos distintos. porframe 1: una vuelta por frame (vitaGL purga lo borrado al

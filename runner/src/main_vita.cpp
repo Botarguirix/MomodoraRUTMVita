@@ -338,7 +338,10 @@ int main(int, char**) {
 
     bootMark("init ok");
     logf("[arranque] game.vsd: lectura %.0f ms, analisis %.0f ms\n", vs::gVsdReadMs, vs::gVsdParseMs);
-    if (vs::testFileExists(saveDir, "yycperfil")) vs::gYycPerf = true;   // Momodora: perfilador de la logica traducida
+    if (vs::testFileExists(saveDir, "yycperfil")) {   // Momodora: perfilador de la logica traducida; un numero dentro = umbral de "evento lento" en us
+        vs::gYycPerf = true;
+        if (FILE* f = std::fopen(vs::testFilePath(saveDir, "yycperfil").c_str(), "r")) { double v = 0; if (std::fscanf(f, "%lf", &v) == 1 && v >= 100) vs::gYycLentoUs = v; std::fclose(f); }
+    }
     if (vs::testFileExists(saveDir, "prof")) game.prof = true; // perfilador: crea el archivo save/prof
     if (vs::testFileExists(saveDir, "profphase")) { game.prof = true; vs::gProfPhaseOnly = true; } // fases + scripts con AOT
     if (vs::testFileExists(saveDir, "proffases")) { game.prof = true; vs::gProfPhaseOnly = true; vs::gProfLight = true; } // solo fases

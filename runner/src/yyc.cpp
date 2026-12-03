@@ -264,6 +264,7 @@ static inline double nowUs() { return (double)sceKernelGetProcessTimeWide(); }
 static inline double nowUs() { return std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 #endif
 bool gYycPerf = false;
+double gYycLentoUs = 0;   // umbral de "evento lento" (us): YYC_LENTO_US en PC; en la Vita, el numero escrito en save/yycperfil
 static double gPfEvent = 0, gPfImp = 0, gPfBuiltin = 0; static long gPfImpN = 0, gPfBuiltinN = 0; static int gPfDepthImp = 0;
 static std::unordered_map<std::string, std::pair<double, long>> gPfFn;
 static std::unordered_map<const char*, std::pair<double, long>> gPfImpFn;
@@ -313,7 +314,7 @@ static uint32_t runFn(int fn, const uint32_t* args, int nargs) {
     double tEv = (gYycPerf && gDepth == 1) ? nowUs() : 0;
     XL_FN[fn](&c);
     if (gYycPerf && gDepth == 1) { double dt = nowUs() - tEv; gPfEvent += dt; auto& e = gPfEvFn[fn]; e.first += dt; e.second++;
-        static const double thrLento = getenv("YYC_LENTO_US") ? atof(getenv("YYC_LENTO_US")) : 8000;
+        static const double thrLento = gYycLentoUs > 0 ? gYycLentoUs : getenv("YYC_LENTO_US") ? atof(getenv("YYC_LENTO_US")) : 8000;
         if (dt > thrLento) logf("[yycperfil] evento lento: %s %.1f ms (frame %d, sala %s)%c", gFnPlain.empty() ? XL_NAME[fn] : gFnPlain[fn].c_str(), dt / 1000, G->frame, G->d.rooms[G->room].name.c_str(), 10); }
     gDepth--;
     gFnStack.pop_back();
@@ -781,6 +782,7 @@ typedef bool (*ScriptHook)(Instance* self, Instance* other, uint32_t res, int ar
 SCRIPT_WRAP(ca757)
 SCRIPT_WRAP(1ea98f)
 SCRIPT_WRAP(85928)
+SCRIPT_WRAP(11259)
 static std::unordered_map<std::string, int> gUserVarSlot;   // nombre de variable de usuario -> casilla
 typedef bool (*NativeFn)(Instance* self, Instance* other);
 static std::vector<NativeFn> gNative;

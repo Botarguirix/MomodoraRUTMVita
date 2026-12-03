@@ -201,6 +201,7 @@ public:
     std::vector<std::array<EvRef, 4>> fastEv;
     uint64_t tileSig = 0; std::vector<std::pair<int, std::vector<int>>> tileGroups; // agrupado de tiles para dibujar
     std::vector<uint8_t> hasKeyEv;
+    std::vector<uint16_t> alarmMask;                          // por objeto: bit a = tiene evento de alarma a (0xffff sin calcular)
     std::vector<std::vector<bool>> isA;                       // isA[obj][ancestro]
     std::vector<std::vector<int>> collisionPairs;             // por objeto: objetos con evento de colision
     static uint64_t evKey(int t, uint32_t s) { return ((uint64_t)t << 32) | s; }

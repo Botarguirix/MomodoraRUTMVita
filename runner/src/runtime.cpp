@@ -1195,6 +1195,19 @@ void Game::step() {
     auto phase = [&](int k) { if (prof) { double t = profNow(); profPhase[k] += t - pt; pt = t; } };
     std::vector<Instance*> list = orderedAlive();
     stepAborted = false;
+    // Objeto de cada instancia, contiguo: las fases saltan las instancias cuyo objeto no tiene el evento sin leer la instancia
+    // (en la Vita, con cientos de adornos, cada pasada por la memoria de todas costaba ~0,2 ms). obj no cambia tras crearse
+    // (no hay instance_change), y sin el evento fireEvent no hace nada: el resultado es el mismo.
+    static std::vector<int> objs; objs.resize(list.size());
+    for (size_t k = 0; k < list.size(); k++) objs[k] = list[k]->obj;
+    auto tiene = [&](size_t k, int type, uint32_t sub) { return findEvent(objs[k], type, sub).code >= 0; };
+    if (alarmMask.size() != d.objects.size()) alarmMask.assign(d.objects.size(), 0xffff);   // 0xffff: sin calcular
+    auto mascara = [&](int o) -> uint16_t {
+        if (o < 0 || o >= (int)alarmMask.size()) return 0;
+        uint16_t& m = alarmMask[o];
+        if (m == 0xffff) { m = 0; for (int a = 0; a < 12; a++) if (findEvent(o, EV_ALARM, a).code >= 0) m |= (uint16_t)(1u << a); }
+        return m;
+    };
     // GMS 1.4 (DoAStep): tras cada fase, si hay sala nueva pendiente se corta el paso (sin el resto de eventos ni dibujo)
 #define CORTE() do { if (pendingRoom >= 0 || restartRequested) { stepAborted = true; goto finPaso; } } while (0)
 
@@ -1213,14 +1226,16 @@ void Game::step() {
         if (i->image_index >= n) { i->image_index -= n; fireEvent(i, EV_OTHER, OTHER_ANIMEND); }
         else if (i->image_index < 0) { i->image_index += n; fireEvent(i, EV_OTHER, OTHER_ANIMEND); }
     }
-    for (Instance* i : list) fireEvent(i, EV_STEP, STEP_BEGIN);
+    for (size_t k = 0; k < list.size(); k++) if (tiene(k, EV_STEP, STEP_BEGIN)) fireEvent(list[k], EV_STEP, STEP_BEGIN);
     phase(0);
     CORTE();
     // alarmas
     // como HandleAlarm de GMS 1.4: por numero de alarma; temporizador entero: si >= 0 se resta 1 y si queda en 0 se dispara
     // (se queda en 0; el paso siguiente pasa a -1). Solo cuentan las instancias cuyo objeto tiene ese evento de alarma.
     for (int a = 0; a < 12; a++)
-        for (Instance* i : list) {
+        for (size_t k = 0; k < list.size(); k++) {
+            if (!((mascara(objs[k]) >> a) & 1)) continue;
+            Instance* i = list[k];
             if (!i->alive || i->alarm[a] < 0 || findEvent(i->obj, EV_ALARM, a).code < 0) continue;
             i->alarm[a] -= 1;
             if (i->alarm[a] == 0) fireEvent(i, EV_ALARM, a);
@@ -1228,7 +1243,9 @@ void Game::step() {
     phase(1);
     CORTE();
     // teclado
-    for (Instance* i : list) {
+    for (size_t k = 0; k < list.size(); k++) {
+        if (objs[k] < 0 || !hasKeyEv[objs[k]]) continue;
+        Instance* i = list[k];
         if (!i->alive || !hasKeyEv[i->obj]) continue;
         for (auto& [k, ev] : evList[i->obj]) {
             int t = (int)(k >> 32); int key = (int)(k & 0xffffffff);
@@ -1240,7 +1257,7 @@ void Game::step() {
     }
     phase(2);
     CORTE();
-    for (Instance* i : list) fireEvent(i, EV_STEP, STEP_NORMAL);
+    for (size_t k = 0; k < list.size(); k++) if (tiene(k, EV_STEP, STEP_NORMAL)) fireEvent(list[k], EV_STEP, STEP_NORMAL);
     phase(3);
     CORTE();
     // movimiento
@@ -1252,7 +1269,9 @@ void Game::step() {
     phase(4);
     CORTE();
     // fuera de la room
-    for (Instance* i : list) {
+    for (size_t k = 0; k < list.size(); k++) {
+        if (!tiene(k, EV_OTHER, OTHER_OUTSIDE)) continue;
+        Instance* i = list[k];
         if (!i->alive) continue;
         EvRef e = findEvent(i->obj, EV_OTHER, OTHER_OUTSIDE);
         if (e.code < 0) continue;
@@ -1264,7 +1283,9 @@ void Game::step() {
     phase(5);
     CORTE();
     // colisiones
-    for (Instance* i : list) {
+    for (size_t k = 0; k < list.size(); k++) {
+        if (objs[k] < 0 || collisionPairs[objs[k]].empty()) continue;
+        Instance* i = list[k];
         if (!i->alive) continue;
         for (int target : collisionPairs[i->obj]) {
             // solo las instancias del objeto objetivo (antes se probaba contra TODAS las de la sala)
@@ -1326,7 +1347,7 @@ void Game::step() {
     }
     phase(6);
     CORTE();
-    for (Instance* i : list) fireEvent(i, EV_STEP, STEP_END);
+    for (size_t k = 0; k < list.size(); k++) if (tiene(k, EV_STEP, STEP_END)) fireEvent(list[k], EV_STEP, STEP_END);
     phase(7);
     CORTE();
     phase(8);
