@@ -575,3 +575,10 @@ la misma huella del jugador en `rmForest01`, salvo lo aleatorio. Se corrigieron 
   (objeto cuyas instancias se anotan por frame, como `VS_VERINST`), y los botones del mando de `keys.txt` (256+N) ahora llegan en la
   Vita: la lectura del mando pisaba `gpBtn` antes de `inputBeginFrame`; `keysApplyPad` los reaplica tras leerlo.
 - La partida del usuario se copió antes (`work/vita_save_copia/antes_campana/`) y se restauró después (verificada con `cmp`).
+
+## Salas con "estela" del fondo (rmForest12B y similares) (02-12-2026, noche) ✅ visto en la Vita
+- Síntoma: en salas sin fondo dibujado (cuevas negras como `rmForest12B`) lo que se movía dejaba rastro: columnas amarillas y
+  naranjas que parecían fuego o humo, y la protagonista "desfasada".
+- Causa: esas salas tienen `drawbg 0` (no dibujar color de fondo) pero `flags 3` (vistas + "Clear Display Buffer with Window
+  Colour"). GMS 1.4 borra igualmente con el color de ventana (negro); el runner solo borraba con `drawbg`.
+- Arreglo: `Game::clearWindow` (flag 2 sin el 4) y `gfx::clear(0)` al empezar cada vista. Diagnóstico: `VS_SALAINFO=sala`.

@@ -244,6 +244,7 @@ public:
     int room = -1, pendingRoom = -1; bool restartRequested = false, endRequested = false;
     int roomW = 0, roomH = 0, roomSpeed = 60; bool roomPersistent = false;
     uint32_t bgColor = 0; bool drawBgColor = true;
+    bool clearWindow = false;   // sala con "Clear Display Buffer with Window Colour" (flag 2 de GMS 1.4): se borra en negro
     std::array<ViewState, 8> views; bool viewsEnabled = false; int viewCurrent = 0;
     std::array<BgState, 8> bgs;
     std::vector<Tile> tiles; int nextTileId = 10000000;

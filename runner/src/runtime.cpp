@@ -936,7 +936,7 @@ void Game::gotoRoom(int r, bool first) {
     room = r; roomW = rm.w; roomH = rm.h; roomSpeed = rm.speed;
     auto ov = roomPersistOverride.find(r);
     roomPersistent = ov != roomPersistOverride.end() ? ov->second : rm.persistent;
-    bgColor = rm.bgcolor; drawBgColor = rm.drawbg;
+    bgColor = rm.bgcolor; drawBgColor = rm.drawbg; clearWindow = (rm.flags & 2) != 0 && (rm.flags & 4) == 0;
     viewsEnabled = (rm.flags & 1) != 0;
     for (int v = 0; v < 8; v++) {
         ViewState s;

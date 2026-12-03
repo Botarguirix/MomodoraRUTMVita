@@ -1,3 +1,4 @@
+#include <map>
 // Modos de prueba de rendimiento (archivos en la carpeta save/; no afectan al juego normal si no existen):
 //   tour.txt   recorrido: primera linea "FRAMES n" (opcional, 360 por defecto) y luego una sala por linea. Cuando se
 //              llega a una sala de juego, salta a cada sala de la lista y se queda n frames. Al salir de cada una
@@ -143,6 +144,14 @@ void keysInit(Game& g, const std::string& saveDir) {
     {   // save/textofuente_XX: "INDICE_FUENTE MULTIPLICADOR" para los menus del runner
         std::string tp = testPath(saveDir, "textofuente");
         if (!tp.empty()) if (FILE* tf = std::fopen(tp.c_str(), "r")) { int fi = -1; double m = 1; if (std::fscanf(tf, "%d %lf", &fi, &m) >= 1) { gTextoFuente = fi; gTextoMult = m; } std::fclose(tf); }
+    }
+    if (const char* si = std::getenv("VS_SALAINFO")) {   // pruebas (PC): fondos, color y vistas de una sala
+        for (auto& r : g.d.rooms) if (r.name == si) {
+            logf("[salainfo] %s %ux%u drawbg %d flags %x bgcolor %06x insts %d tiles %d%c", r.name.c_str(), r.w, r.h, (int)r.drawbg, r.flags, r.bgcolor, (int)r.insts.size(), (int)r.tiles.size(), 10);
+            for (auto& bg : r.bgs) logf("[salainfo]   fondo en %d prim %d bg %d %s pos %d,%d tile %d,%d vel %d,%d estirar %d%c", (int)bg.enabled, (int)bg.foreground, bg.bg, bg.bg >= 0 && bg.bg < (int)g.d.backgrounds.size() ? g.d.backgrounds[bg.bg].name.c_str() : "-", bg.x, bg.y, (int)bg.htiled, (int)bg.vtiled, bg.hspeed, bg.vspeed, (int)bg.stretch, 10);
+            std::map<std::string, int> cnt; for (auto& in : r.insts) if (in.obj >= 0) cnt[g.d.objects[in.obj].name]++;
+            std::string t; for (auto& kv : cnt) t += kv.first + "x" + std::to_string(kv.second) + " "; logf("[salainfo]   objetos: %s%c", t.c_str(), 10);
+        }
     }
     if (const char* sc = std::getenv("VS_SALASCON")) {   // pruebas (PC): salas que traen (en su definicion) alguno de esos objetos "a,b,c"
         std::string l = sc; size_t q = 0; std::vector<int> ids;

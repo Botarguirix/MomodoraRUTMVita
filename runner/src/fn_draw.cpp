@@ -749,7 +749,9 @@ void Game::draw() {
     };
     bool cull = false; double cl = 0, ct = 0, cr = 0, cb = 0;   // rectangulo visible de la vista actual
     auto drawScene = [&]() {
-        if (drawBgColor) gfx::clear(bgColor);
+        // Sin "Draw background colour", GMS 1.4 borra igualmente con el color de ventana (negro) si la sala tiene
+        // "Clear Display Buffer" (flag 2). Sin esto, las salas sin fondo (rmForest12B) dejaban estela de los frames anteriores.
+        if (drawBgColor) gfx::clear(bgColor); else if (clearWindow) gfx::clear(0);
         if (gMomoDraw) fireAll(72);   // Draw Begin
         if (gdb) gpuDbgMark("clear y Draw Begin");
         drawBgs(false);
