@@ -51,7 +51,14 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
   normal en `rmWinterForest01` y `03`. La figura roja de `rmWinterForest01` es `oHellBarrier` (barrera del juego, confirmado por el
   usuario) y el rosa del `oJumpPad` es su color propio (paleta 0 de `oLightingController`, igual en PC). Sin fallos visuales abiertos.
 - Nuevo para F3: `rmWinterForest03` 16,5 % perdidos en la Vita (lógica 8,1 + dibujo 7,4 ms, 613 instancias).
-- **Siguiente:** F5 (suspender/reanudar, respaldo de partidas, sesión larga); `rmWinterForest03`; (visuales); F5 (suspender/reanudar). Al final del
+- **F5 (en remoto, Vita PCH-1010):** al volver del reposo el sistema deja los relojes por defecto (CPU 333 MHz): el bucle los comprueba
+  cada segundo y los vuelve a poner. Probado con `save/relojprueba` (baja a 333/111 en el frame 600): `[energia] relojes restaurados
+  (CPU 333 -> 444, GPU 111 -> 222)`. **Respaldo de partidas** al arrancar en `save/respaldo/1..3` (`slot*.sav` y `.ini`), solo si
+  cambiaron: comprobado (copia con los mismos tamaños; el segundo arranque, «sin cambios»). El ritmo de frames ya se recupera solo tras
+  una parada (> 50 ms de retraso). **Falta del usuario:** reposo real con el botón PS (la herramienta remota no puede suspender).
+- `rmWinterForest03` (16,5 %): coste repartido (`oTween` x14, `oFxLeaf_Draw` 0,17 ms por hoja por el cambio de paleta y mezcla,
+  `oHMovingPlat`, `oSmallLady`, `oBakgirl`); sin atajo barato.
+- **Siguiente:** reposo real y sesión larga (usuario); F4 (huella en combate y guardar/cargar); (visuales); F5 (suspender/reanudar). Al final del
   proyecto, probar en las dos Vitas (PCH-1010 y PCH-1101).
 - **Controles:** mapeo del usuario (5.1). **TRUCOS:** fuente y tamaño del texto al momento (la original se ve borrosa); pendiente de que
   el usuario elija en la Vita.

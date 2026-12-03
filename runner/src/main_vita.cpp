@@ -139,6 +139,58 @@ static bool runConversion(const std::string& root, const std::string& gameDir, s
 }
 
 namespace vs { extern bool gProfPhaseOnly; extern bool gProfLight; }
+// Relojes del juego. Al volver del reposo el sistema los deja en los de por defecto (CPU 333 MHz): el bucle principal
+// los comprueba una vez por segundo y los vuelve a poner (F5, suspender/reanudar).
+static int gArmMHz = 0;
+static void aplicarRelojes() {
+    gArmMHz = scePowerSetArmClockFrequency(500) >= 0 ? 500 : (scePowerSetArmClockFrequency(444), 444);
+    scePowerSetBusClockFrequency(222);
+    scePowerSetGpuClockFrequency(222);
+    scePowerSetGpuXbarClockFrequency(166);
+    gArmMHz = scePowerGetArmClockFrequency();   // lo que de verdad queda (sin PSVshell, 444 aunque 500 no falle)
+}
+// Copia de las partidas al arrancar (F5): save/respaldo/1 es la mas reciente, hasta 3. Solo slot*.sav y *.ini del juego, y
+// solo si algo cambio respecto a la ultima copia (arrancar varias veces sin jugar no tira las copias buenas).
+static bool leerArchivo(const std::string& p, std::string& out) {
+    FILE* f = std::fopen(p.c_str(), "rb"); if (!f) return false;
+    char b[8192]; size_t n; out.clear(); while ((n = std::fread(b, 1, sizeof b, f)) > 0) out.append(b, n); std::fclose(f); return true;
+}
+static std::string gRespaldoMsg;   // se anota cuando el registro ya esta abierto
+static void respaldarPartidas(const std::string& saveDir) {
+    std::vector<std::string> nom;
+    SceUID d = sceIoDopen(saveDir.c_str());
+    if (d < 0) return;
+    SceIoDirent e;
+    while (sceIoDread(d, &e) > 0) {
+        std::string n = e.d_name; size_t L = n.size();
+        if (SCE_S_ISDIR(e.d_stat.st_mode)) continue;
+        bool sav = L > 8 && n.compare(0, 4, "slot") == 0 && n.compare(L - 4, 4, ".sav") == 0;
+        bool ini = L > 4 && n.compare(L - 4, 4, ".ini") == 0;
+        if (sav || ini) nom.push_back(n);
+    }
+    sceIoDclose(d);
+    if (nom.empty()) return;
+    std::string R = saveDir + "/respaldo", u = R + "/1";
+    bool igual = true;
+    for (auto& n : nom) { std::string a, b; if (!leerArchivo(saveDir + "/" + n, a) || !leerArchivo(u + "/" + n, b) || a != b) { igual = false; break; } }
+    if (igual) { gRespaldoMsg = "[respaldo] partidas sin cambios desde la ultima copia (" + std::to_string(nom.size()) + " archivos)"; return; }
+    sceIoMkdir(R.c_str(), 0777);
+    {   // rotar: 3 se borra, 2 -> 3, 1 -> 2
+        std::string d3 = R + "/3";
+        SceUID dd = sceIoDopen(d3.c_str());
+        if (dd >= 0) { SceIoDirent f; std::vector<std::string> v; while (sceIoDread(dd, &f) > 0) v.push_back(f.d_name); sceIoDclose(dd);
+                       for (auto& x : v) sceIoRemove((d3 + "/" + x).c_str()); sceIoRmdir(d3.c_str()); }
+        sceIoRename((R + "/2").c_str(), d3.c_str());
+        sceIoRename(u.c_str(), (R + "/2").c_str());
+    }
+    sceIoMkdir(u.c_str(), 0777);
+    int ok = 0;
+    for (auto& n : nom) {
+        std::string a; if (!leerArchivo(saveDir + "/" + n, a)) continue;
+        if (FILE* f = std::fopen((u + "/" + n).c_str(), "wb")) { if (std::fwrite(a.data(), 1, a.size(), f) == a.size()) ok++; std::fclose(f); }
+    }
+    gRespaldoMsg = "[respaldo] copia de las partidas en save/respaldo/1: " + std::to_string(ok) + " de " + std::to_string(nom.size()) + " archivos";
+}
 extern "C" int sceAppMgrGrowMemory(unsigned int size, int killMiniApps); // SceAppMgr (lo habilita el plugin DMR)
 
 // marcas de arranque escritas directamente (sin newlib/bgio): dicen hasta donde llego el programa si se cuelga
@@ -278,10 +330,7 @@ int main(int, char**) {
     { SceUID f = sceIoOpen("ux0:data/momodora/save/boot.txt", SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0777); if (f >= 0) sceIoClose(f); }
     bootMark("main");
     // Relojes: 500 MHz CPU / 222 MHz GPU. Sin overclock (PSVshell) el sistema se queda en 444 como maximo.
-    if (scePowerSetArmClockFrequency(500) < 0) scePowerSetArmClockFrequency(444);
-    scePowerSetBusClockFrequency(222);
-    scePowerSetGpuClockFrequency(222);
-    scePowerSetGpuXbarClockFrequency(166);
+    aplicarRelojes();
     // DMR: ampliar el presupuesto de memoria MAIN (hasta 381 MiB) ANTES de iniciar vitaGL, que toma la RAM libre
     // para texturas. Sin el plugin la llamada falla y se sigue con la memoria normal.
     int grownMB = 0;
@@ -304,6 +353,7 @@ int main(int, char**) {
 
     std::string root = kRoot, dataDir = root + "/vsdata", gameDir = root + "/game", saveDir = root + "/save";
     sceIoMkdir(root.c_str(), 0777); sceIoMkdir(saveDir.c_str(), 0777);
+    respaldarPartidas(saveDir);
 
     static Game game;
     std::string err;
@@ -328,6 +378,7 @@ int main(int, char**) {
     if (sceIoGetstat(vs::gYycExe.c_str(), &st) < 0) { showError("Falta el ejecutable de Mac de Momodora en\nux0:data/momodora/MomodoraRUtM"); sceKernelExitProcess(0); return 0; }
     { SceIoStat sst; if (sceIoGetstat((saveDir + "/sinatajos").c_str(), &sst) >= 0) vs::gYycSinAtajos = true; }   // atajos nativos desactivados (comparar)
     if (!game.init(dataDir, gameDir, saveDir, err)) { showError("Error al iniciar: " + err); bgio::flush(); sceKernelExitProcess(0); return 0; }
+    if (!gRespaldoMsg.empty()) vs::logf("%s%c", gRespaldoMsg.c_str(), 10);
     if (vs::gMomoDraw) vs::momoPreloadShaders(game);   // shaders al arrancar, no en la primera sala (~5 s en la Vita)
     logf("[sistema] CPU %d MHz, GPU %d MHz | DMR: %s | 4.o nucleo: %s | memoria vitaGL libre: VRAM %u MB, RAM %u MB, phycont %u MB, total %u MB\n",
          scePowerGetArmClockFrequency(), scePowerGetGpuClockFrequency(),
@@ -536,8 +587,19 @@ int main(int, char**) {
             if (shown < 3 && !noDraw && !discard) { shown++; char m[32]; std::snprintf(m, sizeof m, "frame %d (%d)", shown, game.frame); bootMark(m); }
         }
         fpsFrames++;
+        {   // prueba (save/relojprueba): baja los relojes a los de por defecto en el frame 600, como al volver del reposo
+            static const bool rp = vs::testFileExists(saveDir, "relojprueba");
+            if (rp && game.frame == 600) { scePowerSetArmClockFrequency(333); scePowerSetGpuClockFrequency(111); vs::logf("[energia] prueba: relojes bajados a %d/%d MHz%c", scePowerGetArmClockFrequency(), scePowerGetGpuClockFrequency(), 10); }
+        }
         uint64_t now = sceKernelGetProcessTimeWide();
-        if (now - fpsT >= 1000000) { game.fps = fpsFrames; fpsFrames = 0; fpsT = now; }
+        if (now - fpsT >= 1000000) {
+            game.fps = fpsFrames; fpsFrames = 0; fpsT = now;
+            int arm = scePowerGetArmClockFrequency();
+            if (arm != gArmMHz || scePowerGetGpuClockFrequency() != 222) {   // vuelta del reposo: relojes por defecto
+                int gpu = scePowerGetGpuClockFrequency(); aplicarRelojes();
+                vs::logf("[energia] relojes restaurados (CPU %d -> %d MHz, GPU %d -> %d MHz)%c", arm, scePowerGetArmClockFrequency(), gpu, scePowerGetGpuClockFrequency(), 10);
+            }
+        }
     }
     gAudioRun = false;
     sceKernelWaitThreadEnd(th, nullptr, nullptr);
