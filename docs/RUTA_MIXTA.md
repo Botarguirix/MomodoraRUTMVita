@@ -582,3 +582,15 @@ la misma huella del jugador en `rmForest01`, salvo lo aleatorio. Se corrigieron 
 - Causa: esas salas tienen `drawbg 0` (no dibujar color de fondo) pero `flags 3` (vistas + "Clear Display Buffer with Window
   Colour"). GMS 1.4 borra igualmente con el color de ventana (negro); el runner solo borraba con `drawbg`.
 - Arreglo: `Game::clearWindow` (flag 2 sin el 4) y `gfx::clear(0)` al empezar cada vista. Diagnóstico: `VS_SALAINFO=sala`.
+
+## Salas que esperaban a la GPU: escenas por frame de las superficies (03-12-2026) ✅ visto en la Vita
+- **Diagnóstico** (Vita PCH-1010; `rmCity01/02`, `rmCity10B`, `rmGarden02`, 600 frames): normal 18–20 % perdidos con el dibujo a ~15 ms en
+  1 de cada 6 frames; con `save/sindibujo` = `oMain:77` (nuevo formato `OBJETO:SUBTIPO`, solo el Post Draw) **0 % perdidos**, pero pantalla negra:
+  ese evento es el que lleva `application_surface` a la pantalla. Dentro, `with (oWater)` copia un trozo de `application_surface` a la superficie
+  del reflejo y luego se vuelve a dibujar en `application_surface`. `oWater` es el único objeto común a las 4 salas que no está en las rápidas.
+- **Causa:** vitaGL crea los render targets de las superficies con 1 escena por frame (`vglSetupRenderTargetScenesNum`, por defecto 1, 1); la
+  segunda escena del mismo frame sobre `application_surface` esperaba a que la GPU terminara la primera.
+- **Arreglo:** `vglSetupRenderTargetScenesNum(1, 4)` antes de `vglInitExtended` (`save/escenasfbo` con 1..8 lo cambia; se anota `[gfx] escenas por
+  frame`). Las 4 salas: 0 % perdidos, dibujo máx. 14,5–15,3 → 3,8–5,0 ms, imagen igual. Recorrido de 187 salas: >1 % perdidos 27 → 9, media 2,38 → 0,31 %.
+- Herramienta: `tools/mixta/vita_medir.sh AGENTE ETIQUETA SEGUNDOS [instalar|no] LOCAL:NOMBRE...` (sube archivos de prueba, lanza, baja el
+  registro y deja los archivos como `_off_ETIQUETA`). El agente no sube archivos vacíos: usar uno con contenido.

@@ -289,6 +289,13 @@ int main(int, char**) {
     // hilo principal (logica GML + dibujo) fijo en el nucleo 0
     sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), SCE_KERNEL_CPU_MASK_USER_0);
     bootMark(grownMB ? "dmr ok" : "dmr no");
+    // 03-12: escenas por frame de los render targets de superficies (vitaGL: 1 por defecto). Momodora vuelve a dibujar en
+    // application_surface despues de copiarla al reflejo de oWater (Post Draw de oMain): con 1, la segunda escena del mismo
+    // frame esperaba a la GPU (~10 ms; 18-20 % de frames perdidos en rmCity01/02, rmCity10B, rmGarden02). Prueba:
+    // save/escenasfbo con un numero (1..8) lo cambia.
+    int fboScenes = 4;
+    if (FILE* ef = std::fopen((std::string(kRoot) + "/save/escenasfbo").c_str(), "r")) { int v = 0; if (std::fscanf(ef, "%d", &v) == 1 && v >= 1 && v <= 8) fboScenes = v; std::fclose(ef); }
+    vglSetupRenderTargetScenesNum(1, (uint8_t)fboScenes);
     vglInitExtended(0, 960, 544, 16 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
     bootMark("vgl ok");
     vglWaitVblankStart(GL_TRUE);   // tope fijo de 60 fps (vsync)
@@ -342,6 +349,7 @@ int main(int, char**) {
     SceUID th = sceKernelCreateThread("vs_audio", audioThread, 0x10000100, 0x10000, 0, SCE_KERNEL_CPU_MASK_USER_1, nullptr);
     if (th >= 0) sceKernelStartThread(th, 0, nullptr);
 
+    vs::logf("[gfx] escenas por frame de las superficies: %d%c", fboScenes, 10);
     // Depuracion: save/warp.txt con lineas "SALA FRAMES DESTINO" = room_goto(DESTINO) tras FRAMES frames en SALA
     // (como --warp en PC; sirve para medir entradas a salas con vita-agent sin jugar hasta ellas)
     // Opcional "SALA FRAMES DESTINO X Y": 30 frames despues de llegar a DESTINO pone al jugador en (X, Y) (23-11: subir al tren)

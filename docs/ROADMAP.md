@@ -1,6 +1,6 @@
 # Momodora: Reverie Under the Moonlight PSVITA — Roadmap (lo que falta)
 
-Actualizado: 2026-12-02 (tarde; ver «Estado y siguientes pasos (02-12-2026)»). Antes, 2026-11-30 (día 1: viabilidad; dos pruebas de traducción ✅ en la Vita; coste por frame medido: traducir todo daría ~14 fps;
+Actualizado: 2026-12-03 (ver «Estado y siguientes pasos (03-12-2026)»). Antes, 2026-11-30 (día 1: viabilidad; dos pruebas de traducción ✅ en la Vita; coste por frame medido: traducir todo daría ~14 fps;
 la build de Mac trae nombres; **ruta mixta (motor de Valdis + lógica traducida) probada en PC con éxito**; decisión pendiente del usuario)
 
 Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendiente · 🔶 avanzado, pero queda algo · ⚠️ estimación sin medir
@@ -15,6 +15,23 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
    traducidas desde el ejecutable de **Mac**, que conserva todos los nombres. Lógica ~2 % del frame → CPU estimada ⚠️ 2–6 ms + motor.
    Prueba mínima en PC: 2 eventos sobre una capa YYC en C, **26/26 comprobaciones idénticas**; 99,9 % de las funciones traducibles.
    Detalle: [RUTA_MIXTA.md](RUTA_MIXTA.md). Cifras de la ruta 1: [VIABILIDAD.md](VIABILIDAD.md).
+
+## Estado y siguientes pasos (03-12-2026)
+
+- **F3: resueltas las ~19 salas que esperaban a la GPU** ✅ (Vita PCH-1010). Causa: el Post Draw de `oMain` copia
+  `application_surface` al reflejo de `oWater` y vuelve a dibujar en ella; vitaGL da por defecto 1 escena por frame a los render targets
+  de superficies y la segunda escena esperaba a la GPU (~10 ms). Arreglo: `vglSetupRenderTargetScenesNum(1, 4)` (`save/escenasfbo` lo cambia).
+  Prueba previa: sin ese Post Draw 0 % perdidos (pantalla negra); con el arreglo y el Post Draw, 0 % y la imagen igual.
+- **Recorrido amplio** (187 salas, 300 frames, VPK limpio) frente al del 02-12: salas con >1 % perdidos **27 → 9**, perdidos medios
+  **2,38 % → 0,31 %**, salas por debajo de 60 pasos/s **1 → 0**, sin fallos. Ejemplos: `rmCity01` 20,9 → 0 %, `rmForest18` 19,9 → 0 %,
+  `rmCells03` 19,9 → 0 %, `rmExile17` 19,3 → 0 % (dibujo máx. ~15 → ~4–5 ms).
+- **Quedan (CPU):** `rmChurch14` 24,6 % (lógica 8,9 ms con el atajo; al límite, en 600 frames dio 0,3 %), `rmForest15` 7,6 % (710
+  instancias, lógica 8 ms), `rmPaint12B` 7,0 % (lógica 10,1), `rmExile20` 5,3 % (picos de lógica de 13 ms), `rmPaint22` 4,0 %,
+  `rmForest12B` 3,0 %, `rmForest10`, `rmCastle08B`, `rmGarden06B` (< 2 %).
+- **Siguiente:** perfil de lógica en `rmPaint12B`, `rmForest15` y `rmExile20`; F2 (visuales); F5 (suspender/reanudar). Al final del
+  proyecto, probar en las dos Vitas (PCH-1010 y PCH-1101).
+- **Controles:** mapeo del usuario (5.1). **TRUCOS:** fuente y tamaño del texto al momento (la original se ve borrosa); pendiente de que
+  el usuario elija en la Vita.
 
 ## Estado y siguientes pasos (02-12-2026, tarde)
 
@@ -186,7 +203,7 @@ de 300 s con el recuento activado; frames = llamadas a `glXSwapBuffers` del hilo
 
 | # | Tarea | Estado | Notas |
 |---|---|---|---|
-| 5.1 | Controles | ⬜ | Mapeo de botones; pantalla táctil opcional |
+| 5.1 | Controles | ✅ | Mapeo elegido por el usuario (03-12): L/R físicos = L2/R2 (LT/RT), panel trasero = L1/R1 (LB/RB; MODS → «Panel trasero»: apagado, solo arriba o entero). Con `input mode=1` el juego usa RB, LB y LT (no RT) |
 | 5.2 | Escalado 320×240 → 960×544 | ⬜ | 2× exacto (640×480) o 725×544 lleno; elegible en opciones |
 | 5.3 | Guardar y cargar | ⬜ | Partidas en `ux0:data`; respaldo antes de cada instalación |
 | 5.4 | Audio y música | ⬜ | |

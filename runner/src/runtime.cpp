@@ -323,8 +323,11 @@ void gpuDbgCall(const std::string& name, const Value* a, int n, bool after) {
 }
 extern std::string gLogColObj;   // debugtour.cpp
 std::vector<int> gSinDibujo;   // diagnostico (save/sindibujo): objetos cuyo evento Draw no se ejecuta
+std::vector<int> gSinDibujoSub;   // subtipo por objeto (-1 = todos los Draw; 77 = solo Post Draw, "oMain:77")
 bool Game::fireEvent(Instance* inst, int type, uint32_t sub, Instance* other) {
-    if (!gSinDibujo.empty() && type == EV_DRAW && inst) for (int o : gSinDibujo) if (inst->obj == o) return true;
+    if (!gSinDibujo.empty() && type == EV_DRAW && inst)
+        for (size_t k = 0; k < gSinDibujo.size(); k++)
+            if (inst->obj == gSinDibujo[k] && (gSinDibujoSub[k] < 0 || (uint32_t)gSinDibujoSub[k] == sub)) return true;
     if (gGpuDebug && type == EV_DRAW && frame >= gGpuDbgUntil - gGpuDebug && frame < gGpuDbgUntil && inst && inst->alive) {
         EvRef e = findEvent(inst->obj, type, sub);
         if (e.code >= 0 && !eventBlocked(inst, type)) {
