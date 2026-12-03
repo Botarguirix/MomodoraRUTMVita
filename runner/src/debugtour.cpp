@@ -30,6 +30,7 @@ extern long gWarnCount;   // vm.cpp: avisos distintos emitidos
 extern bool gMomoDraw;    // fn_draw.cpp: Momodora (ruta mixta)
 void geomTouchObj(int obj); extern uint64_t gGeomEpoch;   // runtime.cpp
 
+extern int gTextoFuente; extern double gTextoMult;
 std::string gVerInstObj;   // save/verinst_XX: objeto cuyas instancias se anotan
 std::string gLogColObj;   // objeto cuyas colisiones se anotan (runtime.cpp)
 namespace {
@@ -139,6 +140,10 @@ void monkeyStep(Game& g) {
 struct KeyEv { bool onroom = false, pos = false; int room = -1, at = 0, key = 0, x = 0, y = 0; bool done = false; };
 std::vector<KeyEv> gKeys; int gKeyHold[288] = {}; int gKeysRoomAt = -1, gKeysLastRoom = -1;
 void keysInit(Game& g, const std::string& saveDir) {
+    {   // save/textofuente_XX: "INDICE_FUENTE MULTIPLICADOR" para los menus del runner
+        std::string tp = testPath(saveDir, "textofuente");
+        if (!tp.empty()) if (FILE* tf = std::fopen(tp.c_str(), "r")) { int fi = -1; double m = 1; if (std::fscanf(tf, "%d %lf", &fi, &m) >= 1) { gTextoFuente = fi; gTextoMult = m; } std::fclose(tf); }
+    }
     {   // save/verinst_XX (texto: nombre del objeto)
         std::string vp = testPath(saveDir, "verinst");
         if (!vp.empty()) if (FILE* vf = std::fopen(vp.c_str(), "r")) { char nb[128] = {}; if (std::fscanf(vf, "%127s", nb) == 1) gVerInstObj = nb; std::fclose(vf); }

@@ -846,13 +846,16 @@ void overlayRect(float x1, float y1, float x2, float y2, uint32_t bgr, float alp
     uint32_t cc[4] = {bgr, bgr, bgr, bgr};
     gfx::quad(-1, xy, uv, cc, alpha);
 }
+int gTextoFuente = -1; double gTextoMult = 1.3;   // pruebas de tamano/fuente del texto del runner
 void overlayText(Game& g, double x, double y, const std::string& s, double scale, uint32_t bgr, double alpha) {
     if (gFonts.empty()) return;
     // Momodora: su fuente es de ~12 px de alto (la de Valdis, ~40): los menus del runner (trucos, MODS, rendimiento) se disenaron
     // con la de Valdis y salian de 3-5 px, ilegibles. Se escala para que la altura de letra sea la prevista (45 px a escala 1).
-    if (gMomoDraw && gFonts[0].lineH > 0 && gFonts[0].lineH < 30) scale *= 45.0 / gFonts[0].lineH;
+    int fo = (gTextoFuente >= 0 && gTextoFuente < (int)gFonts.size()) ? gTextoFuente : 0;   // save/textofuente_XX: "indice multiplicador"
+    if (gMomoDraw && gFonts[fo].lineH > 0 && gFonts[fo].lineH < 30) scale *= 45.0 / gFonts[fo].lineH;
+    scale *= gTextoMult;
     int f = g.fontCur, ha = g.drawHalign, va = g.drawValign;
-    g.fontCur = 0; g.drawHalign = 0; g.drawValign = 0;
+    g.fontCur = fo; g.drawHalign = 0; g.drawValign = 0;
     g.drawText(x, y, s, scale, scale, 0, bgr, bgr, bgr, bgr, alpha, -1, -1);
     g.fontCur = f; g.drawHalign = ha; g.drawValign = va;
 }
