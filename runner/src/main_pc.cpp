@@ -262,7 +262,7 @@ int main(int argc, char** argv) {
                     w.delay = -1;
                 }
             for (auto& sp : setpos) if (sp.frame == game.frame)
-                for (size_t o = 0; o < game.d.objects.size(); o++) if (game.d.objects[o].name == "player_wyatt")
+                for (size_t o = 0; o < game.d.objects.size(); o++) if ((game.d.objects[o].name == "player_wyatt" || game.d.objects[o].name == "oPlayer"))
                     for (auto* in : game.instancesOf((int)o)) { in->x = sp.x; in->y = sp.y; vs::geomTouchObj(in->obj); vs::gGeomEpoch++; }
             for (auto& [fr, k] : keyEvents) if (fr == game.frame) { if (k > 0) game.in.phys[k] = true; else game.in.phys[-k] = false; }
             {   // M4 (docs/M4_HUELLA.md): VS_GUION=archivo, el mismo guion que sigue tools/m4/huella_orig.py con el original de Linux.

@@ -152,6 +152,10 @@ void keysInit(Game& g, const std::string& saveDir) {
     logf("[teclas] %d pulsaciones programadas\n", (int)gKeys.size());
 }
 void keysStep(Game& g) {
+    if (const char* bus = std::getenv("VS_BUSCAR")) {   // pruebas (PC): anota las salas que tienen una instancia de ese objeto (nombre exacto)
+        static int ult = -1;
+        if (g.room != ult && g.frame > 2) { ult = g.room; int n = 0; for (auto& p : g.insts) if (p->alive && g.d.objects[p->obj].name == bus) { n++; logf("[buscar] %s: %s (obj %d) en %g,%g%c", g.d.rooms[g.room].name.c_str(), bus, p->obj, (double)p->x, (double)p->y, 10); } }
+    }
     if (gKeys.empty()) return;
     if (g.room != gKeysLastRoom) { gKeysLastRoom = g.room; gKeysRoomAt = g.frame; }
     for (auto& e : gKeys) {
