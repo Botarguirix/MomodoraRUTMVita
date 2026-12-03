@@ -134,6 +134,8 @@ static const std::pair<const char*, int> kBuiltinVars[] = {
     {"persistent", BV_PERSISTENT}, {"object_index", BV_OBJECT_INDEX}, {"id", BV_ID}, {"alarm", BV_ALARM}, {"solid", BV_SOLID},
     {"bbox_left", BV_BBOX_LEFT}, {"bbox_right", BV_BBOX_RIGHT}, {"bbox_top", BV_BBOX_TOP}, {"bbox_bottom", BV_BBOX_BOTTOM},
     {"sprite_width", BV_SPRITE_WIDTH}, {"sprite_height", BV_SPRITE_HEIGHT},
+    {"path_index", BV_PATH_INDEX}, {"path_position", BV_PATH_POSITION}, {"path_positionprevious", BV_PATH_POSITIONPREV},
+    {"path_speed", BV_PATH_SPEED}, {"path_scale", BV_PATH_SCALE}, {"path_orientation", BV_PATH_ORIENTATION}, {"path_endaction", BV_PATH_ENDACTION},
     {"room", BV_ROOM}, {"room_width", BV_ROOM_WIDTH}, {"room_height", BV_ROOM_HEIGHT}, {"room_speed", BV_ROOM_SPEED},
     {"room_persistent", BV_ROOM_PERSISTENT}, {"view_visible", BV_VIEW_VISIBLE}, {"view_enabled", BV_VIEW_ENABLED},
     {"view_xview", BV_VIEW_XVIEW}, {"view_yview", BV_VIEW_YVIEW}, {"view_wview", BV_VIEW_WVIEW}, {"view_hview", BV_VIEW_HVIEW},
@@ -163,6 +165,120 @@ static SFrame frameFromTpag(const GameData& d, int tp) {
     return f;
 }
 
+extern uint64_t gGeomEpoch;
+// ---------------------------------------------------------------- paths (GMS 1.4 CPath)
+// vsdata/paths.bin (convert_vsd o tools/mixta/exportar_paths.py): "VSP1", n, y por path nombre, suave, cerrado, precision, puntos (x, y, velocidad).
+static void pathAdd(Game::RPath& p, float x, float y, float s) { p.x.push_back(x); p.y.push_back(y); p.s.push_back(s); }
+// CPath::HandlePiece: subdivide la curva cuadratica (x1 -> x2 -> x3) hasta "depth" niveles, sin pasar de 4 px entre extremos
+static void pathPiece(Game::RPath& p, int depth, float x1, float y1, float s1, float x2, float y2, float s2, float x3, float y3, float s3) {
+    if (depth == 0) return;
+    float mx = (x1 + x2 + x2 + x3) / 4, my = (y1 + y2 + y2 + y3) / 4, ms = (s1 + s2 + s2 + s3) / 4;
+    bool sub = (x3 - x1) * (x3 - x1) + (y3 - y1) * (y3 - y1) > 16;
+    if (sub) pathPiece(p, depth - 1, x1, y1, s1, (x2 + x1) / 2, (y2 + y1) / 2, (s2 + s1) / 2, mx, my, ms);
+    pathAdd(p, mx, my, ms);
+    if (sub) pathPiece(p, depth - 1, mx, my, ms, (x3 + x2) / 2, (y3 + y2) / 2, (s3 + s2) / 2, x3, y3, s3);
+}
+static void pathCompute(Game::RPath& p) {
+    p.x.clear(); p.y.clear(); p.s.clear(); p.l.clear(); p.len = 0;
+    int n = (int)p.px.size();
+    if (n == 0) return;
+    if (!p.smooth) {
+        for (int i = 0; i < n; i++) pathAdd(p, p.px[i], p.py[i], p.ps[i]);
+        if (p.closed) pathAdd(p, p.px[0], p.py[0], p.ps[0]);
+    } else {
+        int m;
+        if (p.closed) m = n; else { m = n - 2; pathAdd(p, p.px[0], p.py[0], p.ps[0]); }
+        for (int i = 0; i < m; i++) {
+            int a = i % n, b = (i + 1) % n, c = (i + 2) % n;
+            pathPiece(p, p.prec, (p.px[a] + p.px[b]) / 2, (p.py[a] + p.py[b]) / 2, (p.ps[a] + p.ps[b]) / 2, p.px[b], p.py[b], p.ps[b],
+                      (p.px[b] + p.px[c]) / 2, (p.py[b] + p.py[c]) / 2, (p.ps[b] + p.ps[c]) / 2);
+        }
+        if (p.closed) { if (!p.x.empty()) pathAdd(p, p.x[0], p.y[0], p.s[0]); }
+        else pathAdd(p, p.px[n - 1], p.py[n - 1], p.ps[n - 1]);
+    }
+    p.l.assign(p.x.size(), 0);
+    for (size_t i = 1; i < p.x.size(); i++) {
+        float dx = p.x[i] - p.x[i - 1], dy = p.y[i] - p.y[i - 1];
+        p.len += std::sqrt(dx * dx + dy * dy); p.l[i] = p.len;
+    }
+}
+static void loadPaths(Game& g, const std::string& file) {
+    g.paths.clear();
+    FILE* f = std::fopen(file.c_str(), "rb");
+    if (!f) { logf("[paths] sin %s\n", file.c_str()); return; }
+    auto u32 = [&] { uint32_t v = 0; if (std::fread(&v, 4, 1, f) != 1) v = 0; return v; };
+    auto f32 = [&] { float v = 0; if (std::fread(&v, 4, 1, f) != 1) v = 0; return v; };
+    char mg[4] = {};
+    if (std::fread(mg, 1, 4, f) != 4 || std::memcmp(mg, "VSP1", 4)) { std::fclose(f); logf("[paths] %s no es VSP1\n", file.c_str()); return; }
+    uint32_t n = u32();
+    for (uint32_t k = 0; k < n && k < 10000; k++) {
+        Game::RPath p;
+        uint32_t L = u32(); if (L > 4096) break;
+        p.name.resize(L); if (L && std::fread(&p.name[0], 1, L, f) != L) break;
+        p.smooth = u32() != 0; p.closed = u32() != 0; p.prec = (int)u32(); uint32_t np = u32(); if (np > 100000) break;
+        for (uint32_t q = 0; q < np; q++) { float x = f32(), y = f32(), s = f32(); p.px.push_back(x); p.py.push_back(y); p.ps.push_back(s); }
+        pathCompute(p);
+        g.paths.push_back(std::move(p));
+    }
+    std::fclose(f);
+    logf("[paths] %d paths\n", (int)g.paths.size());
+}
+// CPath::GetPosition: punto en la fraccion pos (0..1) de la longitud
+bool Game::pathPos(int pi, float pos, float& x, float& y, float& s) const {
+    if (pi < 0 || pi >= (int)paths.size()) return false;
+    const RPath& p = paths[pi];
+    size_t n = p.x.size();
+    if (n == 0) { x = y = s = 0; return true; }
+    if (n == 1 || p.len == 0 || pos <= 0) { x = p.x[0]; y = p.y[0]; s = p.s[0]; return true; }
+    if (pos >= 1) { x = p.x[n - 1]; y = p.y[n - 1]; s = p.s[n - 1]; return true; }
+    float l = p.len * pos;
+    size_t k = 0;
+    while (k + 2 < n && l >= p.l[k + 1]) k++;
+    float d = p.l[k + 1] - p.l[k], w = d > 0 ? (l - p.l[k]) / d : 0;
+    x = p.x[k] + w * (p.x[k + 1] - p.x[k]); y = p.y[k] + w * (p.y[k + 1] - p.y[k]); s = p.s[k] + w * (p.s[k + 1] - p.s[k]);
+    return true;
+}
+// CInstance::Adapt_Path
+bool Game::adaptPath(Instance* i) {
+    int pi = i->path_index;
+    if (pi < 0 || pi >= (int)paths.size() || paths[pi].len <= 0) return false;
+    const float len = paths[pi].len;
+    float px, py, ps, x0, y0, s0;
+    pathPos(pi, i->path_position, px, py, ps);
+    i->path_positionprevious = i->path_position;
+    i->path_position += (i->path_speed * ps / 100.0f) / (len * i->path_scale);
+    pathPos(pi, 0, x0, y0, s0);
+    const float a = i->path_orientation * 0.017453292f, cs = std::cos(a), sn = std::sin(a);
+    bool fin = false;
+    if (i->path_position >= 1 || i->path_position <= 0) {
+        fin = i->path_speed != 0;
+        switch (i->path_endaction) {
+            case 1: if (i->path_position < 0) i->path_position += 1; else i->path_position -= 1; break;   // repetir
+            case 2: {   // continuar desde donde acaba
+                float x1, y1, s1; pathPos(pi, 1, x1, y1, s1);
+                float xx = x1 - x0, yy = y1 - y0, dx = i->path_scale * (xx * cs + yy * sn), dy = i->path_scale * (yy * cs - xx * sn);
+                if (i->path_position < 0) { i->path_xstart -= dx; i->path_ystart -= dy; i->path_position += 1; }
+                else { i->path_xstart += dx; i->path_ystart += dy; i->path_position -= 1; }
+                break;
+            }
+            case 3:   // ida y vuelta
+                if (i->path_position < 0) { i->path_position = -i->path_position; i->path_speed = std::fabs(i->path_speed); }
+                else { i->path_position = 2 - i->path_position; i->path_speed = -std::fabs(i->path_speed); }
+                break;
+            default:   // 0: parar al final
+                i->path_position = i->path_position < 0 ? 0.0f : 1.0f; i->path_index = -1; break;
+        }
+    }
+    pathPos(pi, i->path_position, px, py, ps);
+    float xx = px - x0, yy = py - y0;
+    float nx = i->path_xstart + i->path_scale * (xx * cs + yy * sn), ny = i->path_ystart + i->path_scale * (yy * cs - xx * sn);
+    if (nx != i->x || ny != i->y) {
+        float d = std::atan2(i->y - ny, nx - i->x) * 57.2957764f; i->direction = d < 0 ? d + 360 : d;
+        i->x = nx; i->y = ny; gGeomEpoch++; geomTouchObj(i->obj);
+    }
+    return fin;
+}
+
 bool Game::init(const std::string& dd, const std::string& gd, const std::string& sd, std::string& err) {
     gGame = this;
     gfx::gLogHook = [](const char* s) { logf("%s", s); };
@@ -171,6 +287,7 @@ bool Game::init(const std::string& dd, const std::string& gd, const std::string&
     double tInit0 = nowMs();   // 1.3: tiempo de cada fase del arranque
     if (d.codes.empty() && !d.load(dataDir + "/game.vsd", err)) return false;   // la Vita ya lo cargo para gfx (una sola lectura)
     logf("[arranque] game.vsd cargado: %.0f ms\n", nowMs() - tInit0);
+    loadPaths(*this, dataDir + "/paths.bin");
     langInit(*this);   // idioma del menu de MODS (lang.cpp), antes de ejecutar nada
     logf("[arranque] idioma: %.0f ms\n", nowMs() - tInit0);
     rng = new std::mt19937(det ? detSeed : (uint32_t)nowMs());
@@ -662,7 +779,10 @@ struct PtXf {
     }
     bool test(double px, double py) const {
         if (std::abs(px - x) > R || std::abs(py - y) > R) return false;
-        if (px < l || px > r || py < t || py > b) return false;
+        // px/py son centros de pixel (i + 0.5) y la caja es de pixeles enteros inclusivos: el pixel r va de r a r + 1. Antes
+        // "px > r" dejaba fuera la ultima columna y la ultima fila de cada mascara precisa: la esquina de cada escalon de las
+        // pendientes (rmCity02) no chocaba, Kaho subia un frame tarde y en la union de dos tramos se quedaba clavada.
+        if (px < l || px >= r + 1 || py < t || py >= b + 1) return false;
         if (!precise) return true;
         double dx = px - x, dy = py - y;
         if (rot) { double nx = dx * ca - dy * sa, ny = dx * sa + dy * ca; dx = nx; dy = ny; }
@@ -827,6 +947,10 @@ bool Game::getBuiltin(int bv, Instance* i, int idx, Value& out) {
         case BV_OBJECT_INDEX: out = Value((double)i->obj); return true;
         case BV_ID: out = Value((double)i->id); return true;
         case BV_ALARM: out = Value(i->alarm[(idx < 0 ? 0 : idx) % 12]); return true;
+        case BV_PATH_INDEX: out = Value((double)i->path_index); return true; case BV_PATH_ENDACTION: out = Value((double)i->path_endaction); return true;
+        case BV_PATH_POSITION: out = i->path_position; return true; case BV_PATH_POSITIONPREV: out = i->path_positionprevious; return true;
+        case BV_PATH_SPEED: out = i->path_speed; return true; case BV_PATH_SCALE: out = i->path_scale; return true;
+        case BV_PATH_ORIENTATION: out = i->path_orientation; return true;
         case BV_SPRITE_WIDTH: out = Value(i->sprite >= 0 ? sprites[i->sprite].w * std::fabs(i->xscale) : 0.0); return true;
         case BV_SPRITE_HEIGHT: out = Value(i->sprite >= 0 ? sprites[i->sprite].h * std::fabs(i->yscale) : 0.0); return true;
         case BV_BBOX_LEFT: case BV_BBOX_RIGHT: case BV_BBOX_TOP: case BV_BBOX_BOTTOM: {
@@ -878,6 +1002,11 @@ bool Game::setBuiltin(int bv, Instance* i, int idx, const Value& v) {
         case BV_PERSISTENT: i->persistent = v.truthy(); return true;
         // como SV_Alarm de GMS 1.4: indice > 11 (sin signo) -> 0; valor a float y lrint (entero, redondeo al par)
         case BV_ALARM: i->alarm[(unsigned)idx <= 11 ? idx : 0] = (double)std::lrint((double)(float)v.num()); return true;
+        case BV_PATH_POSITION: i->path_position = std::min(1.0f, std::max(0.0f, (float)v.num())); return true;   // SV_PathPosition: entre 0 y 1
+        case BV_PATH_POSITIONPREV: i->path_positionprevious = std::min(1.0f, std::max(0.0f, (float)v.num())); return true;
+        case BV_PATH_SPEED: i->path_speed = (float)v.num(); return true; case BV_PATH_SCALE: i->path_scale = (float)v.num(); return true;
+        case BV_PATH_ORIENTATION: i->path_orientation = (float)v.num(); return true; case BV_PATH_ENDACTION: i->path_endaction = v.ival(); return true;
+        case BV_PATH_INDEX:
         case BV_OBJECT_INDEX: case BV_ID: case BV_IMAGE_NUMBER: case BV_SPRITE_WIDTH: case BV_SPRITE_HEIGHT:
         case BV_BBOX_LEFT: case BV_BBOX_RIGHT: case BV_BBOX_TOP: case BV_BBOX_BOTTOM: return true;
         default: return false;
@@ -1260,9 +1389,10 @@ void Game::step() {
     for (size_t k = 0; k < list.size(); k++) if (tiene(k, EV_STEP, STEP_NORMAL)) fireEvent(list[k], EV_STEP, STEP_NORMAL);
     phase(3);
     CORTE();
-    // movimiento
+    // movimiento (GMS 1.4: primero el path y su evento de fin, luego hspeed/vspeed)
     for (Instance* i : list) {
         if (!i->alive) continue;
+        if (i->path_index >= 0 && adaptPath(i)) { fireEvent(i, EV_OTHER, OTHER_ENDOFPATH); if (!i->alive) continue; }
         if (i->hspeed != 0 || i->vspeed != 0) { i->x += i->hspeed; i->y += i->vspeed; geomTouchObj(i->obj); }
     }
     gGeomEpoch++;

@@ -147,7 +147,7 @@ void keysInit(Game& g, const std::string& saveDir) {
         if (!tp.empty()) if (FILE* tf = std::fopen(tp.c_str(), "r")) { int fi = -1; double m = 1; if (std::fscanf(tf, "%d %lf", &fi, &m) >= 1) { gTextoFuente = fi; gTextoMult = m; } std::fclose(tf); }
     }
     if (const char* si = std::getenv("VS_SALAINFO")) {   // pruebas (PC): fondos, color y vistas de una sala
-        for (auto& r : g.d.rooms) if (r.name == si) {
+        for (auto& r : g.d.rooms) if (r.name == si || !strcmp(si, "*")) {
             logf("[salainfo] %s %ux%u drawbg %d flags %x bgcolor %06x insts %d tiles %d%c", r.name.c_str(), r.w, r.h, (int)r.drawbg, r.flags, r.bgcolor, (int)r.insts.size(), (int)r.tiles.size(), 10);
             for (auto& bg : r.bgs) logf("[salainfo]   fondo en %d prim %d bg %d %s pos %d,%d tile %d,%d vel %d,%d estirar %d%c", (int)bg.enabled, (int)bg.foreground, bg.bg, bg.bg >= 0 && bg.bg < (int)g.d.backgrounds.size() ? g.d.backgrounds[bg.bg].name.c_str() : "-", bg.x, bg.y, (int)bg.htiled, (int)bg.vtiled, bg.hspeed, bg.vspeed, (int)bg.stretch, 10);
             std::map<std::string, int> cnt; for (auto& in : r.insts) if (in.obj >= 0) cnt[g.d.objects[in.obj].name]++;
@@ -434,6 +434,12 @@ void debugTourBeforeStep(Game& g) {
 }
 
 void debugTourAfterFrame(Game& g, double stepMs, double drawMs, double frameMs) {
+    if (static const char* tr = std::getenv("VS_TRAZA_OBJ"); tr) {   // pruebas (PC): posicion de las instancias de ese objeto en cada frame
+        static int o = objByName(g, tr);
+        for (auto& p : g.insts) if (p->alive && p->obj == o)
+            logf("[traza] f%d %s %s x %.2f y %.2f spr %s%c", g.frame, g.d.rooms[g.room].name.c_str(), tr, (double)p->x, (double)p->y,
+                 p->sprite >= 0 && p->sprite < (int)g.d.sprites.size() ? g.d.sprites[p->sprite].name.c_str() : "-", 10);
+    }
     if (static const char* co = std::getenv("VS_CUENTA_OBJ"); co && g.frame == std::atoi(co)) {   // pruebas (PC): instancias por objeto
         std::map<int, int> n; int tot = 0;
         if (const char* on = std::getenv("VS_OBJN")) { int k = std::atoi(on); logf("[cuenta] objeto %d = %s%c", k, k >= 0 && k < (int)g.d.objects.size() ? g.d.objects[k].name.c_str() : "?", 10); }
@@ -447,6 +453,15 @@ void debugTourAfterFrame(Game& g, double stepMs, double drawMs, double frameMs) 
             if (k <= 3) for (auto& p : g.insts) if (p->alive && p->obj == o)   // posicion y sprite de los objetos sueltos
                 logf("[cuenta]         x %.0f y %.0f sprite %s visible %d activa %d%c", (double)p->x, (double)p->y,
                      p->sprite >= 0 && p->sprite < (int)g.d.sprites.size() ? g.d.sprites[p->sprite].name.c_str() : "-", (int)p->visible, (int)p->active, 10);
+            if (std::getenv("VS_CUENTA_MASK")) for (auto& p : g.insts) if (p->alive && p->obj == o) {   // mascara de colision de la primera
+                int m = g.maskOf(p.get()); if (m < 0 || m >= (int)g.sprites.size()) break;
+                const auto& S = g.sprites[m];
+                logf("[cuenta]         mascara %s precisa %d tipo %d mascaras %d caja %d,%d-%d,%d origen %d,%d escala %.2f,%.2f%c", S.name.c_str(), (int)S.precise, S.kind,
+                     (int)S.masks.size(), S.bl, S.bt, S.br, S.bb, S.ox, S.oy, (double)p->xscale, (double)p->yscale, 10);
+                if (S.precise && !S.masks.empty() && S.masks[0].w <= 64 && S.masks[0].h <= 64)
+                    for (uint32_t yy = 0; yy < S.masks[0].h; yy++) { std::string row; for (uint32_t xx = 0; xx < S.masks[0].w; xx++) row += S.masks[0].get(xx, yy) ? '#' : '.'; logf("[cuenta]           %s%c", row.c_str(), 10); }
+                break;
+            }
         }
     }
     {   // diagnostico (save/surfstress N [modo] [porframe]): crea y borra N superficies (limpias) esperando a la GPU tras cada

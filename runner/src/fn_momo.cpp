@@ -341,8 +341,17 @@ static Instance* placeFirst(Game& g, Ctx& c, double x, double y, double target) 
     s->x = ox; s->y = oy; s->bbc.m = -2;
     return hit;
 }
-VS_FN(place_meeting) { return Value(placeFirst(g, c, a[0].num(), a[1].num(), a[2].num()) ? 1.0 : 0.0); }
-VS_FN(instance_place) { Instance* i = placeFirst(g, c, a[0].num(), a[1].num(), a[2].num()); return Value(i ? (double)i->id : NOONE); }
+// pruebas (PC): VS_LOGPM="F0 F1 [OBJETO]" anota las llamadas de place_meeting/instance_place del objeto (oPlayer) entre esos frames
+static void logPlace(Game& g, Ctx& c, const char* fn, double x, double y, double t, Instance* hit) {
+    static int f0 = -1, f1 = -1; static std::string ob = "oPlayer"; static bool rd = false;
+    if (!rd) { rd = true; if (const char* e = std::getenv("VS_LOGPM")) { char b[64] = ""; if (std::sscanf(e, "%d %d %63s", &f0, &f1, b) >= 3) ob = b; } }
+    if (f0 < 0 || g.frame < f0 || g.frame > f1 || !c.self || c.self->obj < 0 || g.d.objects[c.self->obj].name != ob) return;
+    int ti = (int)t;
+    logf("[pm] f%d %s(%g, %g, %s) desde %g,%g -> %s%c", g.frame, fn, x, y, ti >= 0 && ti < (int)g.d.objects.size() ? g.d.objects[ti].name.c_str() : "?",
+         (double)c.self->x, (double)c.self->y, hit ? g.d.objects[hit->obj].name.c_str() : "-", 10);
+}
+VS_FN(place_meeting) { Instance* i = placeFirst(g, c, a[0].num(), a[1].num(), a[2].num()); logPlace(g, c, "place_meeting", a[0].num(), a[1].num(), a[2].num(), i); return Value(i ? 1.0 : 0.0); }
+VS_FN(instance_place) { Instance* i = placeFirst(g, c, a[0].num(), a[1].num(), a[2].num()); logPlace(g, c, "instance_place", a[0].num(), a[1].num(), a[2].num(), i); return Value(i ? (double)i->id : NOONE); }
 // collision_line: prueba los puntos k/steps del segmento, pero solo los que pueden caer en la caja [l,r]x[t,b] (fuera de ella
 // pointInInstance da falso). El rango se calcula con un paso de margen a cada lado: mismo resultado que probarlos todos.
 static bool lineHits(Game& g, Instance* i, double x1, double y1, double x2, double y2, int steps, double l, double t, double r, double b) {
@@ -643,8 +652,31 @@ VS_FN(gamepad_button_check_released) { int b = gpB(a[1]); return Value(a[0].ival
 VS_FN(gamepad_set_colour) { return Value(); }
 VS_FN(gamepad_set_vibration) { return Value(); }
 VS_FN(mouse_check_button_pressed) { return Value(0.0); }
-VS_FN(path_start) { stub(g, "path_start"); return Value(); }
-VS_FN(path_end) { return Value(); }
+void geomTouchObj(int obj); extern uint64_t gGeomEpoch;
+// path_start(path, velocidad, al_final, absoluto) como CInstance::SetPath de GMS 1.4. En Momodora solo lo usa Edea (rmForest17):
+// sin esto se quedaba quieta en su sitio (solo atacaba). El avance por paso esta en Game::adaptPath (runtime.cpp).
+VS_FN(path_start) {
+    Instance* i = c.self;
+    if (!i || n < 4) return Value();
+    int p = a[0].ival(); float sp = (float)a[1].num();
+    i->path_index = p; i->path_speed = sp; i->path_endaction = a[2].ival(); i->path_scale = 1; i->path_orientation = 0;
+    i->path_position = 0; i->path_positionprevious = 0;
+    float x0, y0, s0, x1, y1, s1;
+    if (!g.pathPos(p, 0, x0, y0, s0) || g.paths[p].len <= 0) { i->path_index = -1; return Value(); }
+    g.pathPos(p, 1, x1, y1, s1);
+    if (sp < 0) i->path_position = i->path_positionprevious = 1;
+    if (a[3].truthy()) {   // absoluto: la instancia salta al punto del path
+        i->path_xstart = x0; i->path_ystart = y0;
+        float px, py, ps; g.pathPos(p, i->path_position, px, py, ps);
+        i->x = px; i->y = py; gGeomEpoch++; geomTouchObj(i->obj);
+    } else if (sp >= 0) { i->path_xstart = i->x; i->path_ystart = i->y; }
+    else { i->path_xstart = i->x - (x1 - x0); i->path_ystart = i->y - (y1 - y0); }
+    static int nlog = 0;
+    if (nlog++ < 20) logf("[paths] path_start(%d, %g, %d, %d) %s en %.1f,%.1f%c", p, sp, i->path_endaction, (int)a[3].truthy(),
+                          i->obj >= 0 ? g.d.objects[i->obj].name.c_str() : "?", i->x, i->y, 10);
+    return Value();
+}
+VS_FN(path_end) { if (c.self) c.self->path_index = -1; return Value(); }
 
 } // namespace vs
 

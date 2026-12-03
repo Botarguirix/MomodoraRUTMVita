@@ -22,7 +22,7 @@ enum EvType { EV_CREATE = 0, EV_DESTROY = 1, EV_ALARM = 2, EV_STEP = 3, EV_COLLI
               EV_MOUSE = 6, EV_OTHER = 7, EV_DRAW = 8, EV_KEYPRESS = 9, EV_KEYRELEASE = 10 };
 enum { STEP_NORMAL = 0, STEP_BEGIN = 1, STEP_END = 2 };
 enum { OTHER_OUTSIDE = 0, OTHER_BOUNDARY = 1, OTHER_GAMESTART = 2, OTHER_GAMEEND = 3, OTHER_ROOMSTART = 4,
-       OTHER_ROOMEND = 5, OTHER_ANIMEND = 7, OTHER_STEAM = 69 };
+       OTHER_ROOMEND = 5, OTHER_ANIMEND = 7, OTHER_ENDOFPATH = 8, OTHER_STEAM = 69 };
 
 extern bool gDrawProf;   // perfilador de dibujo por partes (fn_draw.cpp)
 extern double gDPframe[12];   // fases del dibujo del ultimo frame (con gDrawProf)
@@ -41,6 +41,9 @@ struct Instance {
     bool visible = true, solid = false, persistent = false;
     bool wasOutside = false;
     double alarm[12];
+    // paths (GMS 1.4, CInstance: todo float). path_index -1 = sin path; path_xstart/ystart: origen del path (no son variables del juego)
+    int path_index = -1, path_endaction = 0;
+    float path_position = 0, path_positionprevious = 0, path_speed = 0, path_scale = 1, path_orientation = 0, path_xstart = 0, path_ystart = 0;
     VarStore vars;          // variables de instancia (disposicion por objeto, varstore.h)
     // caja de colision cacheada (Game::bbox): valida si mascara, posicion, escala y angulo no han cambiado. Antes era
     // una tabla global de 256 huecos y con ~470 instancias se pisaban unas a otras.
@@ -116,6 +119,7 @@ enum BV : int { BV_NONE = 0,
     BV_SPRITE_INDEX, BV_MASK_INDEX, BV_DEPTH, BV_VISIBLE, BV_PERSISTENT, BV_OBJECT_INDEX, BV_ID, BV_ALARM,
     BV_BBOX_LEFT, BV_BBOX_RIGHT, BV_BBOX_TOP, BV_BBOX_BOTTOM, BV_SOLID, BV_XSTART, BV_YSTART,
     BV_SPRITE_WIDTH, BV_SPRITE_HEIGHT,
+    BV_PATH_INDEX, BV_PATH_POSITION, BV_PATH_POSITIONPREV, BV_PATH_SPEED, BV_PATH_SCALE, BV_PATH_ORIENTATION, BV_PATH_ENDACTION,
     // globales
     BV_ROOM, BV_ROOM_WIDTH, BV_ROOM_HEIGHT, BV_ROOM_SPEED, BV_ROOM_PERSISTENT,
     BV_VIEW_VISIBLE, BV_VIEW_ENABLED, BV_VIEW_XVIEW, BV_VIEW_YVIEW, BV_VIEW_WVIEW, BV_VIEW_HVIEW,
@@ -190,6 +194,11 @@ public:
 
     // ---- assets en runtime (mutables: sprite_add/assign)
     std::vector<RSprite> sprites;
+    // paths del juego (vsdata/paths.bin, chunk PATH): puntos ya interpolados (curvas suavizadas como CPath::ComputeCurved) y longitud acumulada
+    struct RPath { std::string name; bool smooth = false, closed = false; int prec = 4; std::vector<float> px, py, ps; std::vector<float> x, y, s, l; float len = 0; };
+    std::vector<RPath> paths;
+    bool pathPos(int p, float pos, float& x, float& y, float& s) const;
+    bool adaptPath(Instance* i);   // avanza el path de la instancia; true = llego al final (evento Other 8)
     std::vector<RBackground> backgrounds;
     int addDynamicTexture(const std::string& path, int& w, int& h); // devuelve handle <= -1000
     int fontCur = -1; std::vector<vs::Font> extraFonts; // font_add_sprite

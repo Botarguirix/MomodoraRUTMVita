@@ -157,6 +157,23 @@ bool convertVsd(const std::string& dataWin, const std::string& outDir, std::stri
     IndexMap tpagIdx = indexOf(tpagPtr), bgndIdx = indexOf(bgndPtr), objtIdx = indexOf(objtPtr);
 
     std::string vsdata = outDir;
+    // ---- paths (PATH) en vsdata/paths.bin, aparte de game.vsd para no cambiar su formato. Momodora: solo Edea los usa.
+    if (dw.chunks.count("PATH")) {
+        Chunk path;
+        if (dw.load("PATH", path)) {
+            Out po; po.f = std::fopen((vsdata + "/paths.bin").c_str(), "wb");
+            if (po.f) {
+                std::vector<uint32_t> pp = ptrList(path, path.base);
+                po.raw("VSP1", 4); po.u32((uint32_t)pp.size());
+                for (uint32_t p : pp) {
+                    uint32_t n = path.u32(p + 16);
+                    po.str(S(path.u32(p))); po.u32(path.u32(p + 4)); po.u32(path.u32(p + 8)); po.u32(path.u32(p + 12)); po.u32(n);
+                    for (uint32_t k = 0; k < n; k++) { po.f32(path.f32(p + 20 + 12 * k)); po.f32(path.f32(p + 24 + 12 * k)); po.f32(path.f32(p + 28 + 12 * k)); }
+                }
+                std::fclose(po.f);
+            }
+        }
+    }
     Out o;
     o.f = std::fopen((vsdata + "/game.vsd").c_str(), "wb");
     if (!o.f) { err = "no se puede crear " + vsdata + "/game.vsd"; return false; }

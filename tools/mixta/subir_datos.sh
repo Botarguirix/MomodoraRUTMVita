@@ -20,6 +20,7 @@ up "$MAC/MacOS/MomodoraRUtM" "$R/MomodoraRUtM"
 [ "${1:-}" = solo_exe ] && exit 0
 V=$P/work/mixta/vsdata_full/vsdata
 up "$V/game.vsd" "$R/vsdata/game.vsd"
+[ -f "$V/paths.bin" ] && up "$V/paths.bin" "$R/vsdata/paths.bin"   # paths (Edea); tools/mixta/exportar_paths.py
 [ -f "$V/vdx4.ok" ] && up "$V/vdx4.ok" "$R/vsdata/vdx4.ok"
 for f in "$V"/shaders/*; do up "$f" "$R/vsdata/shaders/$(basename "$f")"; done
 for f in "$V"/tex/*; do up "$f" "$R/vsdata/tex/$(basename "$f")"; done

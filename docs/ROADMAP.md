@@ -16,6 +16,26 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
    Prueba mínima en PC: 2 eventos sobre una capa YYC en C, **26/26 comprobaciones idénticas**; 99,9 % de las funciones traducibles.
    Detalle: [RUTA_MIXTA.md](RUTA_MIXTA.md). Cifras de la ruta 1: [VIABILIDAD.md](VIABILIDAD.md).
 
+## Estado y siguientes pasos (03-12-2026, noche: lo que reportó el usuario jugando)
+
+- **Escaleras de Karst City (`rmCity02`)** ✅ en PC: la colisión precisa (`PtXf::test`) dejaba fuera la última columna y la última fila
+  de cada máscara (`px > r` con centros de píxel): la esquina de cada escalón no chocaba, Kaho subía un frame tarde y en la unión de dos
+  tramos se quedaba clavada o caía. Con la partida del usuario, el original (Linux, M4) y el runner suben igual (519 frames idénticos y la
+  misma salida a `rmCity01`). Regresión M4 de `rmForest01`: x/y/hsp/vsp idénticos. Falta que el usuario lo pruebe en la Vita.
+- **Edea («jefe ciempiés», `rmForest17`)** ✅ en PC: no era colisión. Edea es el único objeto del juego que usa *paths* de GameMaker y el
+  runner no los tenía (`path_start` vacío, el chunk PATH sin leer): se quedaba en su sitio y solo atacaba. Ahora: `vsdata/paths.bin`
+  (`convert_vsd.cpp` o `tools/mixta/exportar_paths.py`; lo sube `subir_datos.sh`), variables `path_*`, `path_start`/`path_end` y el
+  avance por paso (CPath de GMS 1.4: curva suavizada, acciones al final, evento Other 8). Con una partida sin el evento 14 que arranca en
+  `rmForest17`, el runner y el original muestran la misma pelea (mismas posiciones y Kaho muere en el mismo frame sin tocar nada).
+- **Paredes atravesables:** falta que el usuario diga en qué salas (pueden ser la misma causa que las escaleras).
+- **TRUCOS:** la fuente original del juego es la mejor; se deja así y al final del proyecto se quita la opción de fuente.
+- **Calidad gráfica (opción `gfx` del juego, variable global 76):** la leen `oMain_Draw_77` (shaders de color por zona y el reflejo del
+  agua, que copia `application_surface`) y varias partículas. Medido en la Vita (recorrido de 900 frames, mismo VPK, solo cambia
+  `gfx` en `config.ini`): `rmForest15` 16,0 % → 15,3 % perdidos, `rmWinterForest03` 26,4 → 27,3 %, `rmChurch14` 0 → 0 %; CPU
+  media igual (15,1/15,0; 15,4/15,7; 12,8/12,8 ms). En esas salas lo que pesa es la lógica (~8 ms), no lo que quita Low: poner Low por
+  defecto no arregla los fps. Falta saber en qué sala vio el usuario la mejora. `rmCity02`, `rmChurch12` y `rmCourtyard` ya van a 60 en
+  High (0 / 2,1 / 0 % perdidos).
+
 ## Estado y siguientes pasos (03-12-2026)
 
 - **F3: resueltas las ~19 salas que esperaban a la GPU** ✅ (Vita PCH-1010). Causa: el Post Draw de `oMain` copia
