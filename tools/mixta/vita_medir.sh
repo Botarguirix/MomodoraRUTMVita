@@ -9,7 +9,9 @@ VA=$1; TAG=$2; T=$3; INST=$4; shift 4
 P=/mnt/d/Proyectos/MomodoraVita; W=$P/work/mixta; S=ux0:data/momodora/save
 timeout 120 $VA app close MOMO00003 > /dev/null 2>&1; sleep 3
 for spec in "$@"; do
-    timeout 120 $VA fs upload --yes "${spec%%:*}" "$S/${spec#*:}" > /dev/null 2>&1 || echo "FALLO subiendo ${spec#*:}"
+    ok=0   # justo despues de cerrar la app las primeras subidas a veces fallan: reintentar
+    for n in 1 2 3 4; do timeout 120 $VA fs upload --yes "${spec%%:*}" "$S/${spec#*:}" > /dev/null 2>&1 && { ok=1; break; }; sleep 5; done
+    [ $ok = 1 ] || { echo "FALLO subiendo ${spec#*:}"; exit 1; }
 done
 if [ "$INST" = instalar ]; then
     N=momovita_$(date +%H%M%S).vpk
@@ -27,6 +29,6 @@ timeout 120 $VA app close MOMO00003 > /dev/null 2>&1; sleep 3
 LOG=log_${TAG}_$(date +%H%M%S).log   # nombre nuevo cada vez: fs move no pisa un archivo que ya existe
 timeout 120 $VA fs move --yes $S/vsrunner.log $S/$LOG > /dev/null 2>&1
 timeout 120 $VA fs download $S/$LOG $W/vita_logs/$LOG > /dev/null 2>&1
-for spec in "$@"; do timeout 120 $VA fs move --yes "$S/${spec#*:}" "$S/${spec#*:}_off_$TAG" > /dev/null 2>&1; done
+for spec in "$@"; do timeout 120 $VA fs move --yes "$S/${spec#*:}" "$S/${spec#*:}_off_${TAG}_$(date +%H%M%S)" > /dev/null 2>&1; done
 echo "registro $W/vita_logs/$LOG"
 grep -E "\[recorrido\]|\[prueba\]|FALLO|CAIDA" $W/vita_logs/$LOG | cut -c1-400

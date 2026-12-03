@@ -28,7 +28,12 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
 - **Quedan (CPU):** `rmChurch14` 24,6 % (lógica 8,9 ms con el atajo; al límite, en 600 frames dio 0,3 %), `rmForest15` 7,6 % (710
   instancias, lógica 8 ms), `rmPaint12B` 7,0 % (lógica 10,1), `rmExile20` 5,3 % (picos de lógica de 13 ms), `rmPaint22` 4,0 %,
   `rmForest12B` 3,0 %, `rmForest10`, `rmCastle08B`, `rmGarden06B` (< 2 %).
-- **Siguiente:** perfil de lógica en `rmPaint12B`, `rmForest15` y `rmExile20`; F2 (visuales); F5 (suspender/reanudar). Al final del
+- **Atajos nativos nuevos (fuera del repositorio), recorrido de 4 salas × 600 frames en la Vita:** `oBigPress_Step` (bucle de
+  `collision_line`) deja `rmPaint12B` **15,8 % → 0 %** (lógica 10,4 → 2,1 ms); `updateMap` + `scrMapAchievement` (se redibuja el mapa
+  entero en cada cambio de casilla: ~32 ms, un tirón de 1–2 frames en todo el juego) deja `rmPaint22` **4,7 % → 0,2 %** (lógica máx.
+  33,1 → 9,6 ms). Ambos idénticos en PC (hashes, captura; `updateMap` además superficie, contador y rejilla con el mapa entero marcado).
+- **Siguen:** `rmForest15` 22,6 % (714 instancias, lógica 8,6 ms repartida), `rmExile20` 6,3 % (picos de lógica de 13,7 ms).
+- **Siguiente:** perfil de lógica en `rmForest15` y `rmExile20`; F2 (visuales); F5 (suspender/reanudar). Al final del
   proyecto, probar en las dos Vitas (PCH-1010 y PCH-1101).
 - **Controles:** mapeo del usuario (5.1). **TRUCOS:** fuente y tamaño del texto al momento (la original se ve borrosa); pendiente de que
   el usuario elija en la Vita.

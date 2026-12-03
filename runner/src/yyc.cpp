@@ -345,7 +345,8 @@ static Value callBuiltin(const std::string& name, BuiltinFn f, Instance* self, I
     if (!f) { warn1("falta la funcion integrada " + name); return Value(); }
     Ctx cx{self, other ? other : self};
     if (gYycPerf) { double t0 = nowUs(); Value r = f(*G, cx, args.data(), (int)args.size()); double dt = nowUs() - t0; gPfBuiltin += dt; gPfBuiltinN++; auto& e = gPfFn[name]; e.first += dt; e.second++;
-        if (dt > 5000) logf("[yycperfil] integrada lenta: %s %.1f ms (frame %d)%c", name.c_str(), dt / 1000, G->frame, 10); return r; }
+        static const double thrInt = getenv("YYC_INTEGRADA_US") ? atof(getenv("YYC_INTEGRADA_US")) : 5000;
+        if (dt > thrInt) logf("[yycperfil] integrada lenta: %s %.1f ms (frame %d)%c", name.c_str(), dt / 1000, G->frame, 10); return r; }
     { extern bool gGpuDbgIn; void gpuDbgCall(const std::string&, const Value*, int, bool); bool gpuDbgEarly();
       if (gGpuDbgIn || gpuDbgEarly()) { gpuDbgCall(name, args.data(), (int)args.size(), false); Value r = f(*G, cx, args.data(), (int)args.size()); gpuDbgCall(name, nullptr, 0, true); return r; } }
     return f(*G, cx, args.data(), (int)args.size());
@@ -366,7 +367,7 @@ extern "C" void falta(const char* n) { warn1(std::string("falta en la capa: ") +
 
 static void vtWatch(const char* who);
 #define IMPL(n) static void IMPB_##n(CPU* c); extern "C" void IMP_##n(CPU* c) { const char* sv = gImp; gImp = #n;\
-    if (gYycPerfCapa && !gPfDepthImp) { gPfDepthImp++; double t0 = nowUs(); IMPB_##n(c); double dt = nowUs() - t0; gPfImp += dt; gPfImpN++; auto& e = gPfImpFn[#n]; e.first += dt; e.second++; gPfDepthImp--; } else IMPB_##n(c);\
+    if (gYycPerfCapa && !gPfDepthImp) { gPfDepthImp++; double t0 = nowUs(); IMPB_##n(c); double dt = nowUs() - t0; gPfImp += dt; gPfImpN++; auto& e = gPfImpFn[#n]; e.first += dt; e.second++; gPfDepthImp--; if (dt > 300 && getenv("YYC_CAPA_LENTA")) logf("[yycperfil] capa lenta: %s %.2f ms (frame %d)%c", #n, dt / 1000, G->frame, 10); } else IMPB_##n(c);\
     gImp = sv; } static void IMPB_##n(CPU* c)
 
 // ------------------------------------------------------------------ valores
@@ -779,6 +780,7 @@ typedef bool (*ScriptHook)(Instance* self, Instance* other, uint32_t res, int ar
         __real_F_##a(c); }
 SCRIPT_WRAP(ca757)
 SCRIPT_WRAP(1ea98f)
+SCRIPT_WRAP(85928)
 static std::unordered_map<std::string, int> gUserVarSlot;   // nombre de variable de usuario -> casilla
 typedef bool (*NativeFn)(Instance* self, Instance* other);
 static std::vector<NativeFn> gNative;
