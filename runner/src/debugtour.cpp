@@ -235,7 +235,9 @@ void keysStep(Game& g) {
 //   "salas FRAMES" + lineas "JEFE SALA"     cada jefe en su propia sala de combate (decision del usuario, 20-11)
 struct BossRush { int frames = 1800; std::vector<int> objs, rooms; int idx = -1, at = 0, enteredAt = -1, lastRoom = -1; long warn0 = 0; Stats st; } gBR;
 bool gBROn = false;
+std::string gBRSaveDir;
 void bossRushInit(Game& g, const std::string& saveDir) {
+    gBRSaveDir = saveDir;
     FILE* f = std::fopen(testPath(saveDir, "bossrush.txt").c_str(), "r");
     if (!f) return;
     char room[128], ob[128];
@@ -287,6 +289,22 @@ void bossRushStep(Game& g) {
         else g.createInstance(bx, py - 60, o, true);
         gBR.at = g.frame; gBR.st = Stats{};
         return;
+    }
+    static std::string brCrea = [] { const char* e = std::getenv("VS_BRCREA"); if (e) return std::string(e);
+        char w[160] = {0}; if (FILE* f = std::fopen(testPath(gBRSaveDir, "brcrea").c_str(), "r")) { if (std::fscanf(f, "%159s", w) != 1) w[0] = 0; std::fclose(f); } return std::string(w); }();
+    if (!brCrea.empty()) {   // pruebas: VS_BRCREA o save/brcrea "DT:OBJETO:N:CADA" crea N instancias junto al jugador a los DT frames del jefe, y cada CADA frames
+        const char* cr = brCrea.c_str();
+        static int dt = -1, n = 1, cada = 0, obj = -2;
+        if (obj == -2) { char on[128] = {0}; obj = -1;
+            if (std::sscanf(cr, "%d:%127[^:]:%d:%d", &dt, on, &n, &cada) >= 2) obj = objByName(g, on);
+            logf("[jefe] VS_BRCREA %s -> objeto %d%c", cr, obj, 10); }
+        int t = g.frame - gBR.at;
+        if (obj >= 0 && t >= dt && (t == dt || (cada > 0 && (t - dt) % cada == 0))) {
+            Instance* pl = gObjPlayer >= 0 ? g.firstOf(gObjPlayer) : nullptr;
+            double px = pl ? pl->x : g.roomW / 2.0, py = pl ? pl->y : g.roomH / 2.0;
+            for (int k = 0; k < n; k++) g.createInstance(px - 60 + 60 * (k % 3), py - 16, obj, true);
+            logf("[jefe] VS_BRCREA: %d instancias en el frame %d%c", n, g.frame, 10);
+        }
     }
     if (g.frame - gBR.at >= gBR.frames) {   // cerrar el jefe actual
         int alive = 0;
@@ -576,10 +594,10 @@ std::vector<int> gWarpRooms; int gWarpSel = 0; int gWarpTarget = -1;
 int gVarMp = -1, gVarSetMp = -1, gVarXp = -1, gVarXpMax = -1, gVarPStat = -1, gVarPSkill = -1;
 std::string gMsg; int gMsgFrames = 0;
 
-enum { C_GOD, C_MANA, C_LEVEL, C_POINTS, C_UNLOCK, C_WARP, C_PERF, C_FOG, C_FONT, C_TSIZE, C_LOGROS, C_CLOSE, C_COUNT };
+enum { C_GOD, C_MANA, C_LEVEL, C_POINTS, C_UNLOCK, C_WARP, C_PERF, C_FOG, C_ORBES, C_FONT, C_TSIZE, C_LOGROS, C_CLOSE, C_COUNT };
 int gLogroResetArm = 0;   // C_LOGROS: el primer X pide confirmacion, el segundo borra
 // Momodora: solo las opciones que tienen sentido en este juego
-bool itemVisible(int k) { return !gMomoDraw || k == C_GOD || k == C_WARP || k == C_PERF || k == C_FOG || k == C_FONT || k == C_TSIZE || k == C_CLOSE; }
+bool itemVisible(int k) { return !gMomoDraw || k == C_GOD || k == C_WARP || k == C_PERF || k == C_FOG || k == C_ORBES || k == C_FONT || k == C_TSIZE || k == C_CLOSE; }
 int stepSel(int sel, int d) { for (int i = 0; i < C_COUNT; i++) { sel = (sel + d + C_COUNT) % C_COUNT; if (itemVisible(sel)) return sel; } return sel; }
 enum { M_LANG, M_FONT, M_TSIZE, M_ICONS, M_TOUCH, M_HUD, M_LOGROS, M_CLOSE, M_COUNT };
 bool gLogroList = false; int gLogroTop = 0;   // lista de logros (MODS -> Logros)
@@ -602,13 +620,14 @@ void modsLoad() {
         else if (s == "touch") gMods.touch = std::max(0, std::min(2, v));
         else if (s == "hud") gMods.hud = std::max(50, std::min(100, v));
         else if (s == "fog") gMods.fog = std::max(0, std::min(3, v));
+        else if (s == "orbes") gMods.orbes = std::max(0, std::min(1, v));
     }
     std::fclose(f);
     gHudPercent = gMods.hud;
 }
 void modsSave() {
     if (FILE* f = std::fopen((gSaveDir + "/mods.ini").c_str(), "w")) {
-        std::fprintf(f, "lang=%d\nfont=%d\ntsize=%d\nicons=%d\ntouch=%d\nhud=%d\nfog=%d\n", gMods.lang, gMods.font, gMods.tsize, gMods.icons, gMods.touch, gMods.hud, gMods.fog);
+        std::fprintf(f, "lang=%d\nfont=%d\ntsize=%d\nicons=%d\ntouch=%d\nhud=%d\nfog=%d\norbes=%d\n", gMods.lang, gMods.font, gMods.tsize, gMods.icons, gMods.touch, gMods.hud, gMods.fog, gMods.orbes);
         std::fclose(f);
     }
     logf("[mods] lang=%d font=%d tsize=%d icons=%d touch=%d hud=%d\n", gMods.lang, gMods.font, gMods.tsize, gMods.icons, gMods.touch, gMods.hud);
@@ -642,6 +661,7 @@ std::string label(Game& g, int k) {
         }
         case C_PERF: return "Mostrar rendimiento: " + onoff(gShowPerf);
         case C_FOG: { const char* t[4] = {"Original", "Una pasada", "Ligeras", "Sólidas"}; return std::string("Barreras de jefe: < ") + t[gMods.fog] + " >"; }
+        case C_ORBES: return std::string("Orbes de jefe: < ") + (gMods.orbes ? "Agrupados" : "Original") + " >";
         // 03-12 (pedido del usuario): probar fuentes al momento, la original se ve borrosa en la Vita. Se guarda en mods.ini
         case C_FONT: return std::string("Fuente: < ") + kFontNames[gMods.font] + " >";
         case C_TSIZE: return "Tamaño del texto: < " + std::to_string(gMods.tsize) + " % >";
@@ -723,6 +743,7 @@ void activate(Game& g, int k, int dir) {   // dir 0 = X; -1/+1 = izquierda/derec
             break;
         case C_PERF: gShowPerf = !gShowPerf; setFlagFile("showperf", gShowPerf); break;
         case C_FOG: gMods.fog = (gMods.fog + (dir ? dir : 1) + 4) % 4; modsSave(); break;
+        case C_ORBES: gMods.orbes = 1 - gMods.orbes; modsSave(); break;
         case C_FONT: gMods.font = (gMods.font + (dir ? dir : 1) + 5) % 5; modsSave(); break;   // atlas nuevo en el siguiente dibujo (altOn)
         case C_TSIZE: { int i = 0; while (i < 3 && kTsizeSteps[i] != gMods.tsize) i++; i = (i + (dir ? dir : 1) + 4) % 4; gMods.tsize = kTsizeSteps[i]; modsSave(); break; }
         case C_LOGROS:

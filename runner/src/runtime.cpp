@@ -691,6 +691,9 @@ uint64_t Game::stateHash() const {
         for (int a = 0; a < 12; a++) h = hmix(h, (uint64_t)(int64_t)i.alarm[a]);
         h = hvars(h, i.vars);
         if (yycOn()) h = yycHashSlots(h, &i);   // Momodora: variables de usuario del invitado (yyslots)
+        static const int kDump = std::getenv("VS_HASHDUMP") ? std::atoi(std::getenv("VS_HASHDUMP")) : -1;   // pruebas: huella por instancia en ese frame
+        if (frame == kDump) { uint64_t s0 = yycOn() ? yycHashSlots(0, &i) : 0;
+            logf("[huella] id %d obj %s x %.17g y %.17g hs %.17g vs %.17g img %.17g xs %.17g ys %.17g a %.17g alpha %.17g mask %d vars %016llx slots %016llx%c", i.id, d.objects[i.obj].name.c_str(), (double)i.x, (double)i.y, (double)i.hspeed, (double)i.vspeed, (double)i.image_index, (double)i.xscale, (double)i.yscale, (double)i.angle, (double)i.alpha, i.mask, (unsigned long long)hvars(0, i.vars), (unsigned long long)s0, 10); }
     }
     return hvars(h, globals);
 }

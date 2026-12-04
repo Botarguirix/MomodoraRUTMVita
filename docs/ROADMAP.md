@@ -98,9 +98,14 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
   (huellas identicas, el original guarda el id creado en `self[0x57]`); la primera puerta solo graba (`quadRecord(.., true)`,
   `gfx::quadsRecord` sin pasar por el lote) y todas dibujan de una vez desde un VBO subido una vez por frame (en PC por el lote:
   dibujar desde otro arreglo salia mal con el driver). Vita: barreras 42 → 4,2 ms, **56–58 fps** en las fases normales.
-  TRUCOS > "Barreras de jefe" (Original exacto / Una pasada / Ligeras / Solidas, `mods.ini fog=`): ahorran <=1,5 ms. Falta para
-  60 estables: picos de `MokaBomb_Step` (~5 ms por bomba, 3 a la vez: cada una crea ~80 particulas con `instance_create`),
-  fases con logica 11–18 ms, Lubella y el caballero sin medir. (2) Gatos "manchados" en `rmChurch17`: `pal_swap` compara
+  TRUCOS > "Barreras de jefe" (Original exacto / Una pasada / Ligeras / Solidas, `mods.ini fog=`): ahorran <=1,5 ms.
+  Orbes y bombas (05-12): atajos nativos de `MokaOrb1` (Draw, Step), `MokaBomb_Step`, `oFxDarkExplosion` (Create, Step) y
+  `oEnemyCurse_Step`, con huellas identicas en PC. Las bombas se fuerzan con `VS_BRCREA` o `save/brcrea` ("DT:OBJETO:N:CADA",
+  crea instancias junto al jugador en el Boss Rush de prueba). `VS_HASHDUMP=frame` vuelca la huella de cada instancia. Vita:
+  orbes 29 → 44–47 fps, frame de explosion 30–85 → ~22 ms, bombas con orbes 33–40 → 40–45 fps. TRUCOS > "Orbes de jefe"
+  (Original / Agrupados, `mods.ini orbes=`): capas normales y brillos en dos tandas, lotes 85 → 20, orbes 46–51 fps; solo cambia
+  como se pisan dos orbes solapados. Falta para 60 estables: la muerte de Moka (~500 particulas, 24 fps durante 3 s), dibujo
+  10–12 ms (barreras 4,3, `oMain_Draw_77` ~3), Lubella y el caballero sin medir. (2) Gatos "manchados" en `rmChurch17`: `pal_swap` compara
   con umbral 5e-8 y en la Vita se compilaba en `mediump`; con `highp` (solo ese shader) los gatos salen como en PC (visto en la
   Vita). El gato morado con manchas naranjas tambien sale en PC: es su paleta. (3) Caballero (`rmChurch14`): logica y dibujo
   ~15 ms cada uno con barreras + hojas `oFxLeaf`; sin reproducir aun en PC (el modo monkey no llega a pelear).

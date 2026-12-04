@@ -23,6 +23,7 @@ struct ModsCfg {
     int icons = 1;   // 1 iconos de botones de la Vita, 0 nombres originales (mando de Xbox)
     int touch = 1;   // panel trasero: 0 apagado, 1 solo arriba (como Shotgun King Vita), 2 entero (mitades)
     int fog = 0;     // barreras de jefe (TRUCOS): 0 original, 1 una pasada, 2 ligeras, 3 solidas
+    int orbes = 0;   // orbes de Moka (TRUCOS): 0 original, 1 agrupados (todas las capas normales y luego todos los brillos)
     int hud = 50;    // tamano del HUD en % (9.4): 100 original, 50 por defecto (pedido del usuario: al menos 50 % mas pequeno)
 };
 extern ModsCfg gMods;
