@@ -3,7 +3,7 @@
 Actualizado: 2026-12-03 (ver «Estado y siguientes pasos (03-12-2026)»). Antes, 2026-11-30 (día 1: viabilidad; dos pruebas de traducción ✅ en la Vita; coste por frame medido: traducir todo daría ~14 fps;
 la build de Mac trae nombres; **ruta mixta (motor de Valdis + lógica traducida) probada en PC con éxito**; decisión pendiente del usuario)
 
-Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendiente · 🔶 avanzado, pero queda algo · ⚠️ estimación sin medir
+Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendiente · 🔶 avanzado, pero queda algo · ⚠️ estimación sin medir · ❌ descartado (ruta 1) · ➡️ sustituido por las fases F1–F6
 
 **Las tres builds de Steam (Windows, Linux, Mac) son YYC**: sin bytecode, así que UndertaleModTool solo sirve para recursos.
 
@@ -55,6 +55,12 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
   mismo `.ARM.exidx` (0x6d58) y aunque se filtren las reubicaciones relativas (`vita_relfiltro.py`: sigue cayéndose). Es corrupción de
   memoria de la herramienta según el contenido del binario. Se esquiva cambiando la forma del código; arreglo de verdad: otra versión de
   vita-toolchain (descarga: pedir permiso al usuario).
+  04-12-2026: compilada la ultima vita-toolchain (ae84811, en `work/vita-toolchain`, fuera del repositorio; libelf 0.8.13 y
+  libyaml a mano con MSYS2). Desde la version del SDK (c527abce) no hay arreglos de memoria en `vita-elf-create` y da la misma
+  salida byte a byte. El fallo ya no se reproduce con el codigo actual (ni con los cronometros por script ni con tablas de
+  desenrollado), asi que `build/vita` usa una variante con bytes de guarda tras cada bloque de memoria
+  (`-DVITA_ELF_CREATE=.../vita-elf-create-guard.exe`, `work/vita-toolchain/guardmalloc.c`): si vuelve a pasar, el registro de
+  compilacion dice que bloque se desborda y desde donde se reservo (`[guard]`).
 - **Prueba de estrés de enemigos en la Vita** (`save/stress.txt` de Valdis, con `godmode`; `work/m4/vita_cfg/estres*.sh` respalda y
   restaura las partidas): en `rmForest02` con Kaho pulsando al azar (`monkey`, hay combate) el límite es **~16–20 enemigos** a 60; con 32+
   se pierde la mitad de los frames o más (lógica 10–12 ms). **Sin combate, 40 enemigos van a 60 sin perder frames** (lógica 6,5 ms): lo
@@ -84,6 +90,21 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
   combate, 32 enemigos 0 % de frames perdidos (antes 8,2 %), 36 enemigos 6,8 % (antes 24,6 %), lógica 4,6–5,8 ms (antes 6,6–8,2).
   `oPlayer_Step_1` sigue en ~1,0–1,5 ms: ~10 000 instrucciones x86 por frame repartidas por todo el evento (517 KB de ARM), sin una
   parte dominante; abaratarlo exigiría portar el evento entero.
+  **Jefes y gatos (04-12-2026, capturas del usuario):** (1) Moka/Lubella en `rmCity10` a 15–20 fps: las barreras (`oFogGate`)
+  dibujan cada una TODAS las particulas `oFogGateFX` (~900) tres veces: 4 puertas = ~11 000 sprites por frame. El atajo
+  `natFogGateDraw` graba los quads de la primera puerta (`gfx::quadRecord`) y las demas los repiten (`gfx::quadReplay`): en PC
+  capturas y huellas identicas con y sin repetir (`VS_SINCACHEFOG`; en la Vita `save/sincachefog`). Vita, Moka con la partida de
+  `work/m4/saves`: 18 → 35 fps, dibujo 42 → 17,6 ms, logica 13,6 → 10 ms. Despues: `oFogGateFX_Step` y `oFogGate_Step` nativos
+  (huellas identicas, el original guarda el id creado en `self[0x57]`); la primera puerta solo graba (`quadRecord(.., true)`,
+  `gfx::quadsRecord` sin pasar por el lote) y todas dibujan de una vez desde un VBO subido una vez por frame (en PC por el lote:
+  dibujar desde otro arreglo salia mal con el driver). Vita: barreras 42 → 4,2 ms, **56–58 fps** en las fases normales.
+  TRUCOS > "Barreras de jefe" (Original exacto / Una pasada / Ligeras / Solidas, `mods.ini fog=`): ahorran <=1,5 ms. Falta para
+  60 estables: picos de `MokaBomb_Step` (~5 ms por bomba, 3 a la vez: cada una crea ~80 particulas con `instance_create`),
+  fases con logica 11–18 ms, Lubella y el caballero sin medir. (2) Gatos "manchados" en `rmChurch17`: `pal_swap` compara
+  con umbral 5e-8 y en la Vita se compilaba en `mediump`; con `highp` (solo ese shader) los gatos salen como en PC (visto en la
+  Vita). El gato morado con manchas naranjas tambien sale en PC: es su paleta. (3) Caballero (`rmChurch14`): logica y dibujo
+  ~15 ms cada uno con barreras + hojas `oFxLeaf`; sin reproducir aun en PC (el modo monkey no llega a pelear).
+  `tools/mixta/vita_medir.sh` sube copias con nombre unico (el agente daba por hecha una subida repetida sin escribirla).
 - `vita-agent fs upload` desde una ruta local ya subida antes devuelve 0 sin dejar el archivo: subir desde una copia nueva en `/tmp` y
   comprobar con `fs list` (lo hacen `work/m4/vita_cfg/medir_*.sh`).
 
@@ -171,12 +192,12 @@ Del usuario: jugar y reportar en lista; overclock con PSVshell si se quiere medi
 | M3 Título y primera sala en PC | 🖥️ Probado jugando (automático): menú → intro → `rmForest01` → `rmForest02`, carteles del tutorial, ataques, guardar y cargar. Pendiente: Kaho parada junto a un pilar en `rmForest02` con la partida automática (sin aclarar si es fallo) |
 | M5 Vita | ✅ **Funciona en la PCH-1101**: título, menú, controles y primera sala con Kaho, shaders y textos. ✅ Medido a 444 MHz: antes 35 ms/frame (14 fps en pantalla); **tras la optimización 1: lógica 4,5 + dibujo 7,5 = 12 ms/frame, 60 fps en pantalla** (rmForest01, visto en la consola). Siguiente: medir combate y otras salas; M4 comparación 1:1 |
 | M4 Huella frente al original | 🖥️ **Hecho en `rmForest01`** ([M4_HUELLA.md](M4_HUELLA.md)): el original de Linux sin modificar, trazado con ptrace, y nuestro runner con el mismo guion. Menú, intro y diálogos idénticos bit a bit (2410 frames, todas las variables del jugador); `x`, `y`, `image_index` y velocidades idénticos en los 5398 frames; solo difiere lo aleatorio (el juego siembra con la hora). 8 diferencias del motor corregidas (floats en la instancia, corte de paso y eventos con cambio de sala pendiente, alarmas, `xprevious`, ids). Falta: salas con enemigos, guardar/cargar, mismo generador aleatorio |
-| 2.11 Tablas `switch` de Mac | ⬜ ~11 funciones `gml_*` usan saltos por tabla con formato PIC de Mac: soportarlas en el traductor |
+| 2.11 Tablas `switch` de Mac | ✅ Hecho (01-12, incluido el cofre). Antes: ~11 funciones `gml_*` usan saltos por tabla con formato PIC de Mac: soportarlas en el traductor |
 | 2.1 Entorno para medir | 🖥️ Instalado (paquetes i386, Xvfb, valgrind con x86-32). El juego llega a la primera sala de juego en WSL |
 | 2.3 Instrucciones x86 por frame | 🖥️ Primera sala: 5,5–7,0 M del juego por frame (media 6,3 M) + ~1,05 M de libc/libm/libstdc++. Falta una sala con enemigos |
 | 2.4 Estimación en la Vita | ⚠️ ~62–79 ms por frame a 500 MHz solo en código traducido [CPU-bound]; objetivo 16,7 ms (60) / 33,3 ms (30) |
-| 2.5 Decisión | ⬜ **Del usuario**: optimizar la traducción, 30 fps, sustituir partes del motor por código nativo o parar |
-| 2.6 Función caliente | ⬜ Identificar 0x08b78d50 (motor, 1 de cada 2 frames, ~7 M instr. por llamada) emparejándola con el ejecutable de Mac, que tiene nombres |
+| 2.5 Decisión | ✅ Decidido el 30-11: **ruta mixta**. Opciones que había: optimizar la traducción, 30 fps, sustituir partes del motor por código nativo o parar |
+| 2.6 Función caliente | ❌ (ruta 1) Identificar 0x08b78d50 (motor, 1 de cada 2 frames, ~7 M instr. por llamada) emparejándola con el ejecutable de Mac, que tiene nombres |
 | 2.8 Lógica frente a motor | 🖥️ Coste propio de las 3955 funciones `gml_*`: ~2 % del frame; el resto es motor de YoYo. macOS también es YYC, pero con símbolos |
 | 2.9 Ruta mixta (estudio) | 🖥️ Inventario hecho: la lógica usa 263 funciones integradas (Valdis tiene 79, faltan 184) y ~100 ayudas del motor; hace falta una capa compatible con YYC. CPU estimada ⚠️ 2–6 ms + motor. Ver [RUTA_MIXTA.md](RUTA_MIXTA.md). **Prueba mínima: 2 eventos traducidos desde Mac sobre una capa YYC en C, 26/26 comprobaciones idénticas**; 99,9 % de las funciones `gml_*` traducibles tal cual |
 
@@ -203,8 +224,8 @@ Del usuario: jugar y reportar en lista; overclock con PSVshell si se quiere medi
 
 | Punto | Estado |
 |---|---|
-| 8.3 Menú de trucos con las herramientas de prueba | ⬜ (como en Valdis) |
-| 8.4 Pantalla completa con escalado no entero | ⬜ |
+| 8.3 Menú de trucos con las herramientas de prueba | ✅ Menú TRUCOS (01-12); en F6 se quita de la versión final |
+| 8.4 Pantalla completa con escalado no entero | ➡️ F5 (opciones de escalado) |
 
 ### E. Riesgos abiertos
 
@@ -232,25 +253,29 @@ Del usuario: jugar y reportar en lista; overclock con PSVshell si se quiere medi
 | 0.7 | Coste de la traducción | ~5,6 ciclos por instrucción x86 a 333 MHz (sin optimizar, un núcleo) [CPU-bound] | ✅ |
 | 0.8 | Prueba 2: llamadas, memoria global, `double`, x87 | 3000 casos con 699 funciones: **841 válidos idénticos, 0 distintos**, igual que en PC (104 ms por caso, casi todo restaurar/comparar 5,9 MB) | ✅ |
 | 0.9 | Cobertura del traductor | 62,6 % de las instrucciones; 11 179 de 13 586 funciones | 🖥️ |
-| 0.10 | Memoria | Sin medir: aún no hay juego corriendo | ⬜ |
-| 0.11 | Frame objetivo | Sin elegir | ⬜ |
+| 0.10 | Memoria | Sin medir: aún no hay juego corriendo | ➡️ |
+| 0.11 | Frame objetivo | Sin elegir | ➡️ |
 
 ---
 
 ## 1. Traductor x86 → C · alcanzable: **todo el ejecutable traducible y compilado para la Vita**
 
+> **Descartado el 30-11 (ruta 1, traducción completa).** Se conserva como histórico: la ruta mixta no lo necesita.
+
 | # | Tarea | Estado | Notas |
 |---|---|---|---|
-| 1.1 | Funciones importadas en el runtime | ⬜ | Las que más bloquean: `new`/`delete`, `fmod`, `strlen`, `strcmp`, `memset`, `memcpy`, `lrint`, `floor`. Heap del invitado propio |
-| 1.2 | Llamadas a direcciones que no son inicio de función | ⬜ | 166 funciones; probablemente funciones que faltan en `.eh_frame` |
-| 1.3 | Operandos `data16` y de segmento | ⬜ | ~120 funciones |
-| 1.4 | Excepciones de C++ | ⬜ | Primero medir si se lanzan en uso normal (punto 2) |
-| 1.5 | TLS (`gs:`) y constructores estáticos | ⬜ | `.init_array` con ~4000 entradas: ejecutarlas al arrancar |
-| 1.6 | Banco de comparación con imports | ⬜ | El arnés nativo actual no tiene libc |
-| 1.7 | Traducción completa | ⬜ | 2,8 M instrucciones; vigilar tamaño del binario y tiempo de compilación (la prueba de 30 000 tardó 5 min) |
-| 1.8 | Optimizar el código generado | ⬜ | Quitar banderas muertas, comprobaciones de límites en modo publicación, registros en vez de pila |
+| 1.1 | Funciones importadas en el runtime | ❌ | Las que más bloquean: `new`/`delete`, `fmod`, `strlen`, `strcmp`, `memset`, `memcpy`, `lrint`, `floor`. Heap del invitado propio |
+| 1.2 | Llamadas a direcciones que no son inicio de función | ❌ | 166 funciones; probablemente funciones que faltan en `.eh_frame` |
+| 1.3 | Operandos `data16` y de segmento | ❌ | ~120 funciones |
+| 1.4 | Excepciones de C++ | ❌ | Primero medir si se lanzan en uso normal (punto 2) |
+| 1.5 | TLS (`gs:`) y constructores estáticos | ❌ | `.init_array` con ~4000 entradas: ejecutarlas al arrancar |
+| 1.6 | Banco de comparación con imports | ❌ | El arnés nativo actual no tiene libc |
+| 1.7 | Traducción completa | ❌ | 2,8 M instrucciones; vigilar tamaño del binario y tiempo de compilación (la prueba de 30 000 tardó 5 min) |
+| 1.8 | Optimizar el código generado | ❌ | Quitar banderas muertas, comprobaciones de límites en modo publicación, registros en vez de pila |
 
 ## 2. Coste por frame · alcanzable: **decisión con números (sí / 30 fps / no)**
+
+> **Descartado el 30-11 (ruta 1, traducción completa).** Se conserva como histórico: la ruta mixta no lo necesita.
 
 | # | Tarea | Estado | Notas |
 |---|---|---|---|
@@ -258,9 +283,9 @@ Del usuario: jugar y reportar en lista; overclock con PSVshell si se quiere medi
 | 2.2 | Bibliotecas sustitutas | 🖥️ | `tools/stubs/`: OpenSSL 1.0 vacía, `libcurl` con `CURL_OPENSSL_3` (sin red) y `libXxf86vm` con un modo de 1280×720 (Xvfb no tiene VidMode y el juego se caía) |
 | 2.3 | Contar instrucciones por frame | 🖥️ | Ver tabla 2.3 abajo. `tools/medir_partida3.sh` (callgrind sin contar hasta la partida, OpenAL al backend `wave` → `/dev/null`) + `tools/cg_ventana.sh SEG` + `tools/cgventana.py`. Carga: ~17 000/frame; logo: ~1,05 M/frame |
 | 2.4 | Estimar fps en la Vita | ⚠️ | Primera sala, 500 MHz, traducción sin optimizar: **~70 ms por frame (62–79)** [CPU-bound] solo en código traducido, ≈ 14 fps. Sin contar libc nativa (~1 M instr. x86 → ~2–4 ms ⚠️) ni el coste de CPU de vitaGL |
-| 2.5 | Decidir | ⬜ | Pendiente del usuario. Para 60 fps hace falta ~5× menos coste; para 30 fps ~2,3× |
-| 2.6 | Identificar la función caliente | ⬜ | `0x08b78d50` (llamada desde `0x08b81850` ← `0x08b3fc8b`): 22 % del coste propio, ~60 % con lo que llama; 90 llamadas en 182 frames. Sin nombre `gml_*` cerca: probablemente del motor |
-| 2.7 | Sala con enemigos y combate | ⬜ | La primera sala es tutorial; falta medir una sala más cargada |
+| 2.5 | Decidir | ✅ | Decidido el 30-11: **ruta mixta** (ver arriba) |
+| 2.6 | Identificar la función caliente | ❌ | `0x08b78d50` (llamada desde `0x08b81850` ← `0x08b3fc8b`): 22 % del coste propio, ~60 % con lo que llama; 90 llamadas en 182 frames. Sin nombre `gml_*` cerca: probablemente del motor |
+| 2.7 | Sala con enemigos y combate | ❌ | La primera sala es tutorial; falta medir una sala más cargada |
 
 ### 2.3 Medido en la primera sala de juego (🖥️ WSL, 30-11)
 
@@ -283,60 +308,72 @@ de 300 s con el recuento activado; frames = llamadas a `glXSwapBuffers` del hilo
 
 ## 3. Capa de sistema (lo que el juego pide a Linux) · alcanzable: **el juego arranca en la Vita**
 
+> **Descartado el 30-11 (ruta 1, traducción completa).** Se conserva como histórico: la ruta mixta no lo necesita.
+
 | # | Tarea | Estado | Notas |
 |---|---|---|---|
-| 3.1 | libc, pthread, archivos | ⬜ | Rutas a `ux0:data/momodora/`; lectura con `sceIoRead` en bloques grandes |
-| 3.2 | OpenGL → vitaGL | ⬜ | 101 funciones `gl*` (fijas clásicas + shaders + framebuffers, todas en vitaGL) y 9 `glX*`; contexto a 960×544 |
-| 3.3 | OpenAL → audio | ⬜ | 37 funciones `al*`/`alc*`; mezclador sin bloqueos, < 1 ms por frame, música `.oggx` en streaming |
-| 3.4 | X11, Xrandr, Xxf86vm | ⬜ | 64 funciones `X*`; sustitutos; teclado → mando (A saltar, S cuerpo a cuerpo, D distancia, Q rodar, W objeto, E cambiar, Tab mapa, Mayús menú) |
-| 3.5 | Steam, curl, ssl | ⬜ | Sustitutos (sin logros ni red) |
-| 3.6 | Datos del juego | ⬜ | `game.unx` y música desde la copia del usuario; comprobar huella |
+| 3.1 | libc, pthread, archivos | ❌ | Rutas a `ux0:data/momodora/`; lectura con `sceIoRead` en bloques grandes |
+| 3.2 | OpenGL → vitaGL | ❌ | 101 funciones `gl*` (fijas clásicas + shaders + framebuffers, todas en vitaGL) y 9 `glX*`; contexto a 960×544 |
+| 3.3 | OpenAL → audio | ❌ | 37 funciones `al*`/`alc*`; mezclador sin bloqueos, < 1 ms por frame, música `.oggx` en streaming |
+| 3.4 | X11, Xrandr, Xxf86vm | ❌ | 64 funciones `X*`; sustitutos; teclado → mando (A saltar, S cuerpo a cuerpo, D distancia, Q rodar, W objeto, E cambiar, Tab mapa, Mayús menú) |
+| 3.5 | Steam, curl, ssl | ❌ | Sustitutos (sin logros ni red) |
+| 3.6 | Datos del juego | ❌ | `game.unx` y música desde la copia del usuario; comprobar huella |
 
 ## 4. Primer arranque · alcanzable: **pantalla de título en la Vita, con captura**
 
+> **Descartado el 30-11 (ruta 1, traducción completa).** Se conserva como histórico: la ruta mixta no lo necesita.
+
 | # | Tarea | Estado | Notas |
 |---|---|---|---|
-| 4.1 | Constructores y arranque del motor | ⬜ | |
-| 4.2 | Carga de `game.unx` | ⬜ | Medir tiempo y pico de RAM |
-| 4.3 | Título visible | ⬜ | Captura con el agente |
+| 4.1 | Constructores y arranque del motor | ❌ | |
+| 4.2 | Carga de `game.unx` | ❌ | Medir tiempo y pico de RAM |
+| 4.3 | Título visible | ❌ | Captura con el agente |
 
 ## 5. Jugable · alcanzable: **una partida de principio a fin**
+
+> **Sustituido por las fases F1–F6 (ruta mixta).** Las tareas vivas están allí; aquí queda la lista original como referencia.
 
 | # | Tarea | Estado | Notas |
 |---|---|---|---|
 | 5.1 | Controles | ✅ | Mapeo elegido por el usuario (03-12): L/R físicos = L2/R2 (LT/RT), panel trasero = L1/R1 (LB/RB; MODS → «Panel trasero»: apagado, solo arriba o entero). Con `input mode=1` el juego usa RB, LB y LT (no RT) |
-| 5.2 | Escalado 320×240 → 960×544 | ⬜ | 2× exacto (640×480) o 725×544 lleno; elegible en opciones |
-| 5.3 | Guardar y cargar | ⬜ | Partidas en `ux0:data`; respaldo antes de cada instalación |
-| 5.4 | Audio y música | ⬜ | |
-| 5.5 | Shaders | ⬜ | Precisión `lowp`/`mediump`/`highp` según uso |
-| 5.6 | Filtro «Togsvik» | ⬜ | Solo cuando se sepa qué es y si encaja en la GPU por teselas |
-| 5.7 | Suspender y reanudar | ⬜ | |
+| 5.2 | Escalado 320×240 → 960×544 | ➡️ | 2× exacto (640×480) o 725×544 lleno; elegible en opciones |
+| 5.3 | Guardar y cargar | ➡️ | Partidas en `ux0:data`; respaldo antes de cada instalación |
+| 5.4 | Audio y música | ➡️ | |
+| 5.5 | Shaders | ➡️ | Precisión `lowp`/`mediump`/`highp` según uso |
+| 5.6 | Filtro «Togsvik» | ➡️ | Solo cuando se sepa qué es y si encaja en la GPU por teselas |
+| 5.7 | Suspender y reanudar | ➡️ | |
 
 ## 6. Rendimiento · alcanzable: **frame bloqueado en el objetivo elegido**
 
+> **Sustituido por las fases F1–F6 (ruta mixta).** Las tareas vivas están allí; aquí queda la lista original como referencia.
+
 | # | Tarea | Estado | Notas |
 |---|---|---|---|
-| 6.1 | Relojes 500/222 MHz | ⬜ | Los sube el usuario con PSVshell (calor y desgaste) |
-| 6.2 | Núcleos | ⬜ | La lógica del juego es de un hilo; audio, carga y E/S a otros núcleos; informar carga por núcleo |
-| 6.3 | Memoria | ⬜ | < 381 MiB de RAM (DMR) y < 112 MiB de VRAM, informado en cada build |
-| 6.4 | Bloqueo del frame | ⬜ | Por vcount, sin ritmos intermedios |
-| 6.5 | Delta time | ⬜ | El juego va por pasos fijos a 60: comprobar qué pasa si se dibuja a 30 |
-| 6.6 | Registro con causa | ⬜ | `[CPU-bound]`, `[GPU-bound]`, `[RAM-bound]`... en cada línea de rendimiento |
+| 6.1 | Relojes 500/222 MHz | ➡️ | Los sube el usuario con PSVshell (calor y desgaste) |
+| 6.2 | Núcleos | ➡️ | La lógica del juego es de un hilo; audio, carga y E/S a otros núcleos; informar carga por núcleo |
+| 6.3 | Memoria | ➡️ | < 381 MiB de RAM (DMR) y < 112 MiB de VRAM, informado en cada build |
+| 6.4 | Bloqueo del frame | ➡️ | Por vcount, sin ritmos intermedios |
+| 6.5 | Delta time | ➡️ | El juego va por pasos fijos a 60: comprobar qué pasa si se dibuja a 30 |
+| 6.6 | Registro con causa | ➡️ | `[CPU-bound]`, `[GPU-bound]`, `[RAM-bound]`... en cada línea de rendimiento |
 
 ## 7. Pruebas · alcanzable: **todo el juego recorrido sin fallos ni lentitud**
 
+> **Sustituido por las fases F1–F6 (ruta mixta).** Las tareas vivas están allí; aquí queda la lista original como referencia.
+
 | # | Tarea | Estado | Notas |
 |---|---|---|---|
-| 7.1 | Huellas deterministas | ⬜ | Original x86 frente a traducción con la misma entrada |
-| 7.2 | Recorrido de las 273 salas | ⬜ | Una línea por sala con fps y memoria |
-| 7.3 | Sesión larga (≥ 60 min) | ⬜ | Fugas de memoria |
-| 7.4 | Campaña a mano | ⬜ | Usuario: reportar en lista (7.x.1, 7.x.2…) |
+| 7.1 | Huellas deterministas | ➡️ | Original x86 frente a traducción con la misma entrada |
+| 7.2 | Recorrido de las 273 salas | ➡️ | Una línea por sala con fps y memoria |
+| 7.3 | Sesión larga (≥ 60 min) | ➡️ | Fugas de memoria |
+| 7.4 | Campaña a mano | ➡️ | Usuario: reportar en lista (7.x.1, 7.x.2…) |
 
 ## 8. Entrega · alcanzable: **VPK personal instalado y respaldado**
 
+> **Sustituido por las fases F1–F6 (ruta mixta).** Las tareas vivas están allí; aquí queda la lista original como referencia.
+
 | # | Tarea | Estado | Notas |
 |---|---|---|---|
-| 8.1 | VPK personal | ⬜ | Lleva código derivado: **no se comparte** |
-| 8.2 | LiveArea | ⬜ | PNG de 8 bits con paleta (ver guía común) |
-| 8.3 | Menú de trucos | ⬜ | Con las herramientas de prueba |
-| 8.4 | Licencias | ⬜ | vitaGL (LGPL/GPL) y lo que se use, antes de cualquier reparto |
+| 8.1 | VPK personal | ➡️ | Lleva código derivado: **no se comparte** |
+| 8.2 | LiveArea | ➡️ | PNG de 8 bits con paleta (ver guía común) |
+| 8.3 | Menú de trucos | ➡️ | Con las herramientas de prueba |
+| 8.4 | Licencias | ➡️ | vitaGL (LGPL/GPL) y lo que se use, antes de cualquier reparto |

@@ -330,6 +330,7 @@ public:
 
     // ---- render helpers (fn_draw.cpp)
     void drawSpriteFrame(int spr, double sub, double x, double y, double xs, double ys, double rot, uint32_t col, double alpha);
+    void drawSpriteFrameScales(int spr, double sub, double x, double y, const double* xys, int n, double rot, uint32_t col, double alpha);
     void drawFramePart(const SFrame& f, double left, double top, double w, double h, double x, double y, double xs, double ys, uint32_t col, double alpha);
     void drawText(double x, double y, const std::string& s, double xs, double ys, double ang, uint32_t c1, uint32_t c2, uint32_t c3, uint32_t c4, double alpha, double sep, double w);
     void drawInstanceDefault(Instance* i);

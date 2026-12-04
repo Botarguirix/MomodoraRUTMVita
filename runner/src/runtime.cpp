@@ -100,9 +100,9 @@ void Game::perfFrame(double stepMs, double drawMs) {
         else if (fps < 58 && sw > 16.7 - lg - rd + 2) { tag = "[GPU-bound]"; std::snprintf(cause, sizeof cause, "espera a la GPU %.1f ms/frame (relleno de pixeles o capas de transparencia)", sw); }
         if (au > 1.0) std::snprintf(cause + std::strlen(cause), sizeof cause - std::strlen(cause), "; audio %.1f ms/frame en el hilo principal (objetivo <1 ms)", au);
         if (perfVerbose || bad)
-            logf("[perf] %s %s fps %.0f | %s | logica %.1f/%.0f ms | render %.1f/%.0f ms | espera gpu %.1f ms | %llu ins/frame | draws %d | tex cargadas %d (%d en 2o plano; hilo ppal %.0f ms, subida %.0f; hilo cargador lectura %.0f, descompr. %.0f) sin listar a tiempo %d, espera %.0f ms, expulsadas %d fallos %d | gpu libre %d MB\n",
+            logf("[perf] %s %s fps %.0f | %s | logica %.1f/%.0f ms | render %.1f/%.0f ms | espera gpu %.1f ms | %llu ins/frame | draws %d (flush %.1f ms, %ld vertices; barreras %.1f ms) | tex cargadas %d (%d en 2o plano; hilo ppal %.0f ms, subida %.0f; hilo cargador lectura %.0f, descompr. %.0f) sin listar a tiempo %d, espera %.0f ms, expulsadas %d fallos %d | gpu libre %d MB\n",
                  tag, d.rooms[room].name.c_str(), fps, cause, lg, sMax, rd, dMax, sw,
-                 (unsigned long long)((insCount - ins0) / n), p.draws / n, p.loads, p.asyncLoads, p.loadMs, p.uploadMs, p.readMs, p.inflateMs, p.missing, p.waitMs, p.evictions,
+                 (unsigned long long)((insCount - ins0) / n), p.draws / n, p.flushMs / n, p.verts / n, p.fogMs / n, p.loads, p.asyncLoads, p.loadMs, p.uploadMs, p.readMs, p.inflateMs, p.missing, p.waitMs, p.evictions,
                  p.uploadFails, gfree);
         // diagnostico del jugador (sprites invisibles en la Vita)
         {

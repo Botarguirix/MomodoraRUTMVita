@@ -576,10 +576,10 @@ std::vector<int> gWarpRooms; int gWarpSel = 0; int gWarpTarget = -1;
 int gVarMp = -1, gVarSetMp = -1, gVarXp = -1, gVarXpMax = -1, gVarPStat = -1, gVarPSkill = -1;
 std::string gMsg; int gMsgFrames = 0;
 
-enum { C_GOD, C_MANA, C_LEVEL, C_POINTS, C_UNLOCK, C_WARP, C_PERF, C_FONT, C_TSIZE, C_LOGROS, C_CLOSE, C_COUNT };
+enum { C_GOD, C_MANA, C_LEVEL, C_POINTS, C_UNLOCK, C_WARP, C_PERF, C_FOG, C_FONT, C_TSIZE, C_LOGROS, C_CLOSE, C_COUNT };
 int gLogroResetArm = 0;   // C_LOGROS: el primer X pide confirmacion, el segundo borra
 // Momodora: solo las opciones que tienen sentido en este juego
-bool itemVisible(int k) { return !gMomoDraw || k == C_GOD || k == C_WARP || k == C_PERF || k == C_FONT || k == C_TSIZE || k == C_CLOSE; }
+bool itemVisible(int k) { return !gMomoDraw || k == C_GOD || k == C_WARP || k == C_PERF || k == C_FOG || k == C_FONT || k == C_TSIZE || k == C_CLOSE; }
 int stepSel(int sel, int d) { for (int i = 0; i < C_COUNT; i++) { sel = (sel + d + C_COUNT) % C_COUNT; if (itemVisible(sel)) return sel; } return sel; }
 enum { M_LANG, M_FONT, M_TSIZE, M_ICONS, M_TOUCH, M_HUD, M_LOGROS, M_CLOSE, M_COUNT };
 bool gLogroList = false; int gLogroTop = 0;   // lista de logros (MODS -> Logros)
@@ -601,13 +601,14 @@ void modsLoad() {
         else if (s == "icons") gMods.icons = std::max(0, std::min(1, v));
         else if (s == "touch") gMods.touch = std::max(0, std::min(2, v));
         else if (s == "hud") gMods.hud = std::max(50, std::min(100, v));
+        else if (s == "fog") gMods.fog = std::max(0, std::min(3, v));
     }
     std::fclose(f);
     gHudPercent = gMods.hud;
 }
 void modsSave() {
     if (FILE* f = std::fopen((gSaveDir + "/mods.ini").c_str(), "w")) {
-        std::fprintf(f, "lang=%d\nfont=%d\ntsize=%d\nicons=%d\ntouch=%d\nhud=%d\n", gMods.lang, gMods.font, gMods.tsize, gMods.icons, gMods.touch, gMods.hud);
+        std::fprintf(f, "lang=%d\nfont=%d\ntsize=%d\nicons=%d\ntouch=%d\nhud=%d\nfog=%d\n", gMods.lang, gMods.font, gMods.tsize, gMods.icons, gMods.touch, gMods.hud, gMods.fog);
         std::fclose(f);
     }
     logf("[mods] lang=%d font=%d tsize=%d icons=%d touch=%d hud=%d\n", gMods.lang, gMods.font, gMods.tsize, gMods.icons, gMods.touch, gMods.hud);
@@ -640,6 +641,7 @@ std::string label(Game& g, int k) {
             return "Ir a sala: < " + n + " >" + cnt;
         }
         case C_PERF: return "Mostrar rendimiento: " + onoff(gShowPerf);
+        case C_FOG: { const char* t[4] = {"Original", "Una pasada", "Ligeras", "Sólidas"}; return std::string("Barreras de jefe: < ") + t[gMods.fog] + " >"; }
         // 03-12 (pedido del usuario): probar fuentes al momento, la original se ve borrosa en la Vita. Se guarda en mods.ini
         case C_FONT: return std::string("Fuente: < ") + kFontNames[gMods.font] + " >";
         case C_TSIZE: return "Tamaño del texto: < " + std::to_string(gMods.tsize) + " % >";
@@ -720,6 +722,7 @@ void activate(Game& g, int k, int dir) {   // dir 0 = X; -1/+1 = izquierda/derec
             say(gUnlockChars ? "Personajes desbloqueados y Boss Rush en el menú principal" : "Personajes y Boss Rush: como en la partida");
             break;
         case C_PERF: gShowPerf = !gShowPerf; setFlagFile("showperf", gShowPerf); break;
+        case C_FOG: gMods.fog = (gMods.fog + (dir ? dir : 1) + 4) % 4; modsSave(); break;
         case C_FONT: gMods.font = (gMods.font + (dir ? dir : 1) + 5) % 5; modsSave(); break;   // atlas nuevo en el siguiente dibujo (altOn)
         case C_TSIZE: { int i = 0; while (i < 3 && kTsizeSteps[i] != gMods.tsize) i++; i = (i + (dir ? dir : 1) + 4) % 4; gMods.tsize = kTsizeSteps[i]; modsSave(); break; }
         case C_LOGROS:

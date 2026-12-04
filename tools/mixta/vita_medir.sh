@@ -10,7 +10,10 @@ P=/mnt/d/Proyectos/MomodoraVita; W=$P/work/mixta; S=ux0:data/momodora/save
 timeout 120 $VA app close MOMO00003 > /dev/null 2>&1; sleep 3
 for spec in "$@"; do
     ok=0   # justo despues de cerrar la app las primeras subidas a veces fallan: reintentar
-    for n in 1 2 3 4; do timeout 120 $VA fs upload --yes "${spec%%:*}" "$S/${spec#*:}" > /dev/null 2>&1 && { ok=1; break; }; sleep 5; done
+    # copia con nombre unico: el agente da por hecha (fase "recover") una subida del mismo archivo a la misma ruta y no escribe
+    for n in 1 2 3 4; do TMPF=/tmp/vm_$$_${n}_$(date +%s%N)_${spec#*:}; cp "${spec%%:*}" "$TMPF"
+        timeout 120 $VA fs upload --yes --overwrite "$TMPF" "$S/${spec#*:}" > /dev/null 2>&1
+        if timeout 120 $VA fs list $S 2>&1 | grep -q "\"name\":\"${spec#*:}\""; then ok=1; break; fi; sleep 5; done
     [ $ok = 1 ] || { echo "FALLO subiendo ${spec#*:}"; exit 1; }
 done
 if [ "$INST" = instalar ]; then

@@ -18,6 +18,16 @@ void setFilter(bool linear);
 void setRepeat(bool repeat);
 // tex: >= 0 pagina, <= -1000 dinamica, -1 blanco. uv en pixeles de textura.
 void quad(int tex, const float xy[8], const float uvPix[8], const uint32_t bgr[4], float alpha);
+// grabacion de quads (atajos que dibujan lo mismo varias veces en un frame): con un vector puesto, quad() anota la textura
+// y los vertices que manda al lote; quadReplay los vuelve a mandar tal cual. Devuelve false si no se puede repetir
+// (alguna textura dinamica: superficies). Solo dentro del mismo frame (las texturas de las paginas ya estan resueltas).
+struct QuadRec { int tex; uint8_t v[80]; };
+void quadRecord(std::vector<QuadRec>* r, bool soloGrabar = false);   // soloGrabar: no dibuja (luego quadReplay)
+bool quadReplayable(const std::vector<QuadRec>& r);
+void quadReplay(const std::vector<QuadRec>& r);
+// n quads con los mismos uv, color y alfa directo a la grabacion (solo en quadRecord(.., true), sin HUD ni superficies);
+// false = no aplica (usar quad). Mismos vertices que quad().
+bool quadsRecord(int tex, const float* xy, int n, const float uvPix[8], uint32_t c, float alpha);
 void tris(int tex, int n, const float* xy, const float* uvPix, const uint32_t* bgr, const float* alpha);
 void line(float x1, float y1, float x2, float y2, uint32_t c1, uint32_t c2, float alpha, float width);
 void flush();
@@ -67,7 +77,7 @@ extern std::string gShaderCacheDir;   // Vita: carpeta donde guardar los shaders
 void preload(int page);              // pide la pagina al hilo cargador (cambio de room, objetos nuevos)
 void roomStart();                    // el siguiente frame carga ya lo visible (entrada a sala sin parpadeo)
 
-struct Perf { int loads = 0, evictions = 0, draws = 0, uploadFails = 0, asyncLoads = 0, missing = 0; double waitMs = 0, loadMs = 0, readMs = 0, inflateMs = 0, uploadMs = 0, swapMs = 0; int gpuFreeMB = -1; };
+struct Perf { int loads = 0, evictions = 0, draws = 0, uploadFails = 0, asyncLoads = 0, missing = 0; double waitMs = 0, loadMs = 0, readMs = 0, inflateMs = 0, uploadMs = 0, swapMs = 0, flushMs = 0, fogMs = 0; long verts = 0; int gpuFreeMB = -1; };
 Perf& perf();                        // contadores acumulados; el llamador los resetea
 int gpuFreeMB();                     // memoria libre de vitaGL en MB (PC: -1)
 void setDiscard(bool d);   // frame sin GPU: logica y eventos Draw si, dibujo no (ver gfx.cpp)

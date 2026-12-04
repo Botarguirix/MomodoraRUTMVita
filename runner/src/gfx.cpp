@@ -800,10 +800,15 @@ static void gfxCheckBatch() {
         }
     }
 }
+static void flushReal(const Vtx* base, size_t n);
 void flush() {
     if (gBatch.empty()) return;
     if (gDiscard) { gBatch.clear(); return; }
-    if (gGfxCheck) gfxCheckBatch();
+    gPerf.verts += (long)gBatch.size(); double t0 = nowMs(); flushReal(gBatch.data(), gBatch.size()); gBatch.clear(); gPerf.flushMs += nowMs() - t0;
+}
+// base: vertices en memoria del cliente, o desplazamientos dentro del VBO enlazado (quadReplay en la Vita)
+static void flushReal(const Vtx* base, size_t n) {
+    if (gGfxCheck && base == gBatch.data()) gfxCheckBatch();
     int w, h; GLuint id = resolve(gBatchTex, w, h);
     Tex* t = gBatchTex == -1 ? nullptr : find(gBatchTex);
     glBindTexture(GL_TEXTURE_2D, id);
@@ -819,10 +824,10 @@ void flush() {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);
         if (t) t->wrap = wrap;
     }
-    gPerf.draws++; gVertsTotal += gBatch.size(); gDrawsTotal++;
-    glVertexPointer(2, GL_FLOAT, sizeof(Vtx), &gBatch[0].x);
-    glTexCoordPointer(2, GL_FLOAT, sizeof(Vtx), &gBatch[0].u);
-    glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(Vtx), &gBatch[0].r);
+    gPerf.draws++; gVertsTotal += n; gDrawsTotal++;
+    glVertexPointer(2, GL_FLOAT, sizeof(Vtx), &base[0].x);
+    glTexCoordPointer(2, GL_FLOAT, sizeof(Vtx), &base[0].u);
+    glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(Vtx), &base[0].r);
     const Prog* pr = gProg >= 0 && gProg < (int)gProgs.size() && gProgs[gProg].id ? &gProgs[gProg] : nullptr;
     if (pr) {   // shader del juego: atributos in_Position/in_Colour/in_TextureCoord y matriz mundo-vista-proyeccion
         if (pr->mats >= 0) {   // gm_Matrices[0..4]: vista, proyeccion, mundo, mundo-vista, mundo-vista-proyeccion
@@ -835,16 +840,15 @@ void flush() {
         if (pr->fogp >= 0) glUniform1i(pr->fogp, 0);
         if (pr->fogv >= 0) glUniform1i(pr->fogv, 0);
         if (pr->light >= 0) glUniform1i(pr->light, 0);
-        if (pr->aPos >= 0) { glEnableVertexAttribArray(pr->aPos); glVertexAttribPointer(pr->aPos, 2, GL_FLOAT, GL_FALSE, sizeof(Vtx), &gBatch[0].x); }
+        if (pr->aPos >= 0) { glEnableVertexAttribArray(pr->aPos); glVertexAttribPointer(pr->aPos, 2, GL_FLOAT, GL_FALSE, sizeof(Vtx), &base[0].x); }
         // color en float: vitaGL no respeta la normalizacion de GL_UNSIGNED_BYTE (los colores salian saturados)
-        static std::vector<float> fc; fc.resize(gBatch.size() * 4);
-        for (size_t k = 0; k < gBatch.size(); k++) { const Vtx& v = gBatch[k]; fc[k * 4] = v.r / 255.f; fc[k * 4 + 1] = v.g / 255.f; fc[k * 4 + 2] = v.b / 255.f; fc[k * 4 + 3] = v.a / 255.f; }
+        static std::vector<float> fc; fc.resize(n * 4);
+        for (size_t k = 0; k < n; k++) { const Vtx& v = base[k]; fc[k * 4] = v.r / 255.f; fc[k * 4 + 1] = v.g / 255.f; fc[k * 4 + 2] = v.b / 255.f; fc[k * 4 + 3] = v.a / 255.f; }
         if (pr->aCol >= 0) { glEnableVertexAttribArray(pr->aCol); glVertexAttribPointer(pr->aCol, 4, GL_FLOAT, GL_FALSE, 4 * sizeof(float), fc.data()); }
-        if (pr->aTex >= 0) { glEnableVertexAttribArray(pr->aTex); glVertexAttribPointer(pr->aTex, 2, GL_FLOAT, GL_FALSE, sizeof(Vtx), &gBatch[0].u); }
+        if (pr->aTex >= 0) { glEnableVertexAttribArray(pr->aTex); glVertexAttribPointer(pr->aTex, 2, GL_FLOAT, GL_FALSE, sizeof(Vtx), &base[0].u); }
     }
-    glDrawArrays(GL_TRIANGLES, 0, (GLsizei)gBatch.size());
+    glDrawArrays(GL_TRIANGLES, 0, (GLsizei)n);
     if (pr) { if (pr->aCol > 0) glDisableVertexAttribArray(pr->aCol); if (pr->aTex > 0) glDisableVertexAttribArray(pr->aTex); if (pr->aPos > 0) glDisableVertexAttribArray(pr->aPos); }
-    gBatch.clear();
 }
 
 static inline Vtx mk(float x, float y, float u, float v, uint32_t c, float a) {
@@ -878,6 +882,8 @@ static const float* hudXf(const float* xy, int n, float* out) {
 
 static int copyForSelfDraw(int h);
 bool gNoSelfCopy = false;   // diagnostico (save/sincopia): dibujar una superficie sobre si misma sin copia previa
+static std::vector<QuadRec>* gQuadRec = nullptr; static unsigned long gRecGen = 0; static bool gRecOnly = false;
+void quadRecord(std::vector<QuadRec>* r, bool soloGrabar) { gQuadRec = r; gRecOnly = r && soloGrabar; gRecGen++; }
 void quad(int tex, const float xy0[8], const float uvPix[8], const uint32_t c[4], float alpha) {
     // Momodora: dibujar una superficie sobre si misma. En la GPU por baldosas de la Vita la superficie no se escribe en memoria
     // hasta cerrar la escena: leerla a mitad devolvia el frame anterior y el efecto se acumulaba (overlay saturado).
@@ -888,13 +894,68 @@ void quad(int tex, const float xy0[8], const float uvPix[8], const uint32_t c[4]
     if (!okRes) return;
     if (gDiscard) return;
     float hx[8]; const float* xy = hudXf(xy0, 4, hx);
-    bindBatch(tex, 6);
+    if (!gRecOnly) bindBatch(tex, 6);
     float iw = 1.f / w, ih = 1.f / h;
     Tex* st = tex <= -1000 ? find(tex) : nullptr; bool flip = st && st->fbo;
     Vtx v[4];
     for (int k = 0; k < 4; k++) v[k] = mk(xy[k * 2], xy[k * 2 + 1], uvPix[k * 2] * iw, flip ? 1.f - uvPix[k * 2 + 1] * ih : uvPix[k * 2 + 1] * ih, c[k], alpha);
+    if (gRecOnly) { QuadRec& q = gQuadRec->emplace_back(); q.tex = tex; std::memcpy(q.v, v, sizeof q.v); return; }
     gBatch.push_back(v[0]); gBatch.push_back(v[1]); gBatch.push_back(v[2]);
     gBatch.push_back(v[0]); gBatch.push_back(v[2]); gBatch.push_back(v[3]);
+    if (gQuadRec) { QuadRec q; q.tex = tex; std::memcpy(q.v, v, sizeof q.v); gQuadRec->push_back(q); }
+}
+static_assert(sizeof(Vtx) * 4 == sizeof(QuadRec::v), "QuadRec");
+bool quadsRecord(int tex, const float* xy, int n, const float uvPix[8], uint32_t c, float alpha) {
+    if (!gRecOnly || !gQuadRec || tex <= -1000 || gHud.on) return false;
+    int w, h; if (!resolve(tex, w, h)) return true;   // como quad(): nada
+    if (gDiscard) return true;
+    float iw = 1.f / w, ih = 1.f / h;
+    Vtx t[4];
+    for (int k = 0; k < 4; k++) t[k] = mk(0, 0, uvPix[k * 2] * iw, uvPix[k * 2 + 1] * ih, c, alpha);
+    for (int q = 0; q < n; q++) {
+        QuadRec& r = gQuadRec->emplace_back(); r.tex = tex; Vtx* v = (Vtx*)r.v;
+        for (int k = 0; k < 4; k++) { v[k] = t[k]; v[k].x = xy[q * 8 + k * 2]; v[k].y = xy[q * 8 + k * 2 + 1]; }
+    }
+    return true;
+}
+bool quadReplayable(const std::vector<QuadRec>& r) { for (const auto& q : r) if (q.tex <= -1000) return false; return true; }
+// Repeticion de lo grabado (las barreras): si todo es una textura y no hay shader del juego, se expande una vez por grabacion
+// y se dibuja de una vez; en la Vita desde un VBO subido una vez (sin copiar los vertices en cada repeticion). VS_SINVBOFOG: lote normal.
+void quadReplay(const std::vector<QuadRec>& r) {
+    if (gDiscard || r.empty()) return;
+    static const bool sinVbo = std::getenv("VS_SINVBOFOG") != nullptr;
+    bool una = !sinVbo && gProg < 0 && r.size() * 6 <= 6 * 65536;
+    for (size_t k = 1; una && k < r.size(); k++) una = r[k].tex == r[0].tex;
+    if (una) {
+        static std::vector<Vtx> ex; static unsigned long exGen = ~0ul; static const QuadRec* exPtr = nullptr; static size_t exN = 0;
+        bool nuevo = exGen != gRecGen || exPtr != r.data() || exN != r.size();
+        if (nuevo) {
+            ex.resize(r.size() * 6);
+            for (size_t k = 0; k < r.size(); k++) { const Vtx* v = (const Vtx*)r[k].v; Vtx* o = &ex[k * 6];
+                o[0] = v[0]; o[1] = v[1]; o[2] = v[2]; o[3] = v[0]; o[4] = v[2]; o[5] = v[3]; }
+            exGen = gRecGen; exPtr = r.data(); exN = r.size();
+        }
+        flush(); gBatchTex = r[0].tex;
+        double t0 = nowMs(); gPerf.verts += (long)ex.size();
+#ifdef __vita__
+        static GLuint vbo = 0; if (!vbo) glGenBuffers(1, &vbo);
+        glBindBuffer(GL_ARRAY_BUFFER, vbo);
+        if (nuevo) glBufferData(GL_ARRAY_BUFFER, (GLsizei)(ex.size() * sizeof(Vtx)), ex.data(), GL_DYNAMIC_DRAW);
+        flushReal((const Vtx*)nullptr, ex.size());
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+#else
+        // en PC dibujar desde ex directamente salia mal con el driver (barreras ausentes, cuadros sueltos): por el lote
+        gBatch.insert(gBatch.end(), ex.begin(), ex.end()); flushReal(gBatch.data(), gBatch.size()); gBatch.clear();
+#endif
+        gPerf.flushMs += nowMs() - t0;
+        return;
+    }
+    for (const auto& q : r) {
+        bindBatch(q.tex, 6);
+        const Vtx* v = (const Vtx*)q.v;
+        gBatch.push_back(v[0]); gBatch.push_back(v[1]); gBatch.push_back(v[2]);
+        gBatch.push_back(v[0]); gBatch.push_back(v[2]); gBatch.push_back(v[3]);
+    }
 }
 
 void tris(int tex, int n, const float* xy0, const float* uv, const uint32_t* c, const float* a) {

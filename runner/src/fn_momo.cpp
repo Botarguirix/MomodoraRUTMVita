@@ -615,7 +615,14 @@ static void loadShaders(Game& g) {
         std::ifstream v(g.dataDir + "/shaders/" + std::to_string(k) + ev), f(g.dataDir + "/shaders/" + std::to_string(k) + ef);
         if (!v || !f) break;
         std::stringstream sv, sf; sv << v.rdbuf(); sf << f.rdbuf();
-        std::string log; int id = gfx::shaderCreate(sv.str(), sf.str(), log);
+        std::string fsrc = sf.str();
+#ifdef __vita__
+        // pal_swap compara cada pixel con la paleta con un umbral de 5e-8 (igualdad exacta). En mediump (media precision) la
+        // textura y los colores de la paleta no redondean igual y solo algunos colores coincidian: personajes "manchados"
+        // (gatos de rmChurch17). Con highp la comparacion es exacta, como en PC.
+        if (fsrc.find("f_Colour0") != std::string::npos) { size_t q = fsrc.find("precision mediump float"); if (q != std::string::npos) fsrc.replace(q, 23, "precision highp float"); }
+#endif
+        std::string log; int id = gfx::shaderCreate(sv.str(), fsrc, log);
         if (id < 0) logf("[shader] %d no compila: %s\n", k, log.c_str());
         gShProg.push_back(id);
     }

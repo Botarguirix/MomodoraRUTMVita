@@ -17,6 +17,7 @@
 #include <csignal>
 #include <cstdlib>
 #include "gfx.h"
+#include "debugtour.h"
 
 extern "C" {
 #define XL_HOST   // el puente asigna gmem

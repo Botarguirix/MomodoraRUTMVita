@@ -34,10 +34,14 @@ void Game::drawFramePart(const SFrame& f, double left, double top, double w, dou
     gfx::quad(f.tex, xy, uv, c, (float)alpha);
 }
 
+static void frameQuadCS(const SFrame& f, double ox, double oy, double x, double y, double xs, double ys, double ca, double sa, const uint32_t c[4], double alpha);
 static void frameQuad(const SFrame& f, double ox, double oy, double x, double y, double xs, double ys, double rot, const uint32_t c[4], double alpha) {
-    double lx0 = f.tx - ox, ly0 = f.ty - oy, lx1 = lx0 + f.sw, ly1 = ly0 + f.sh;
     double ca = 1, sa = 0;   // rotacion 0 (lo normal): cos/sin exactos sin llamar a libm (~1 us cada uno en la Vita)
     if (rot != 0) { double a = rot * M_PI / 180.0; ca = std::cos(a); sa = std::sin(a); }
+    frameQuadCS(f, ox, oy, x, y, xs, ys, ca, sa, c, alpha);
+}
+static void frameQuadCS(const SFrame& f, double ox, double oy, double x, double y, double xs, double ys, double ca, double sa, const uint32_t c[4], double alpha) {
+    double lx0 = f.tx - ox, ly0 = f.ty - oy, lx1 = lx0 + f.sw, ly1 = ly0 + f.sh;
     auto P = [&](double lx, double ly, float& X, float& Y) {
         double px = lx * xs, py = ly * ys;
         X = (float)(x + px * ca + py * sa); Y = (float)(y - px * sa + py * ca);
@@ -57,6 +61,36 @@ void Game::drawSpriteFrame(int spr, double sub, double x, double y, double xs, d
     int fi = (int)std::floor(sub); fi %= n; if (fi < 0) fi += n;
     uint32_t c[4] = {col, col, col, col};
     frameQuad(s.frames[fi], s.ox, s.oy, x, y, xs, ys, rot, c, alpha);
+}
+
+// el mismo sprite con varias escalas (xys: n pares): como n llamadas a drawSpriteFrame, con el seno y el coseno una sola vez
+void Game::drawSpriteFrameScales(int spr, double sub, double x, double y, const double* xys, int n, double rot, uint32_t col, double alpha) {
+    if (spr < 0 || spr >= (int)sprites.size()) return;
+    const RSprite& s = sprites[spr];
+    if (s.frames.empty()) return;
+    int nf = (int)s.frames.size();
+    int fi = (int)std::floor(sub); fi %= nf; if (fi < 0) fi += nf;
+    uint32_t c[4] = {col, col, col, col};
+    double ca = 1, sa = 0;
+    if (rot != 0) {   // cache de angulos exactos (las particulas usan pocos): el mismo resultado sin llamar a libm
+        static double kr[16], kc[16], ks[16]; static int kn = 0, kp = 0; int h = -1;
+        for (int q = 0; q < kn; q++) if (kr[q] == rot) { h = q; break; }
+        if (h < 0) { double a = rot * M_PI / 180.0; h = kn < 16 ? kn++ : (kp++ & 15); kr[h] = rot; kc[h] = std::cos(a); ks[h] = std::sin(a); }
+        ca = kc[h]; sa = ks[h];
+    }
+    const SFrame& f = s.frames[fi];
+    if (n <= 4) {   // grabacion directa (barreras): las mismas cuentas que frameQuadCS
+        float xy[32];
+        double lx0 = f.tx - s.ox, ly0 = f.ty - s.oy, lx1 = lx0 + f.sw, ly1 = ly0 + f.sh;
+        for (int k = 0; k < n; k++) {
+            double xs = xys[2 * k], ys = xys[2 * k + 1]; float* o = xy + k * 8;
+            auto P = [&](double lx, double ly, float& X, float& Y) { double px = lx * xs, py = ly * ys; X = (float)(x + px * ca + py * sa); Y = (float)(y - px * sa + py * ca); };
+            P(lx0, ly0, o[0], o[1]); P(lx1, ly0, o[2], o[3]); P(lx1, ly1, o[4], o[5]); P(lx0, ly1, o[6], o[7]);
+        }
+        float uv[8] = {(float)f.sx, (float)f.sy, (float)(f.sx + f.sw), (float)f.sy, (float)(f.sx + f.sw), (float)(f.sy + f.sh), (float)f.sx, (float)(f.sy + f.sh)};
+        if (gfx::quadsRecord(f.tex, xy, n, uv, col, (float)alpha)) return;
+    }
+    for (int k = 0; k < n; k++) frameQuadCS(f, s.ox, s.oy, x, y, xys[2 * k], xys[2 * k + 1], ca, sa, c, alpha);
 }
 
 void Game::drawInstanceDefault(Instance* i) {

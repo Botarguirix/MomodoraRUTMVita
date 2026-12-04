@@ -377,6 +377,7 @@ int main(int, char**) {
     vs::gLangDirs = {root + "/lang", "app0:lang"};   // traduccion: ux0:data/valdis/lang (para probar) o la del VPK
     if (sceIoGetstat(vs::gYycExe.c_str(), &st) < 0) { showError("Falta el ejecutable de Mac de Momodora en\nux0:data/momodora/MomodoraRUtM"); sceKernelExitProcess(0); return 0; }
     { SceIoStat sst; if (sceIoGetstat((saveDir + "/sinatajos").c_str(), &sst) >= 0) vs::gYycSinAtajos = true; }   // atajos nativos desactivados (comparar)
+    if (vs::testFileExists(saveDir, "sincachefog")) setenv("VS_SINCACHEFOG", "1", 1);   // comparar: barreras de jefe sin repetir los quads grabados
     if (!game.init(dataDir, gameDir, saveDir, err)) { showError("Error al iniciar: " + err); bgio::flush(); sceKernelExitProcess(0); return 0; }
     if (!gRespaldoMsg.empty()) vs::logf("%s%c", gRespaldoMsg.c_str(), 10);
     if (vs::gMomoDraw) vs::momoPreloadShaders(game);   // shaders al arrancar, no en la primera sala (~5 s en la Vita)
