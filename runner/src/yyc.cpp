@@ -20,6 +20,9 @@
 
 extern "C" {
 #define XL_HOST   // el puente asigna gmem
+#ifdef __vita__   // como la logica traducida en la Vita: sin comprobar limites en cada acceso a la memoria del invitado (PC si comprueba)
+#define XL_NOCHECK
+#endif
 #include "xlrt_mac.h"
 extern const int XL_N;
 extern const uint32_t XL_ADDR[];
@@ -263,6 +266,7 @@ static inline double nowUs() { return (double)sceKernelGetProcessTimeWide(); }
 #else
 static inline double nowUs() { return std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 #endif
+double momoNowUs() { return nowUs(); }   // fn_momo.cpp (save/pmstat)
 bool gYycPerf = false;
 double gYycLentoUs = 0;   // umbral de "evento lento" (us): YYC_LENTO_US en PC; en la Vita, el numero escrito en save/yycperfil
 static double gPfEvent = 0, gPfImp = 0, gPfBuiltin = 0; static long gPfImpN = 0, gPfBuiltinN = 0; static int gPfDepthImp = 0;

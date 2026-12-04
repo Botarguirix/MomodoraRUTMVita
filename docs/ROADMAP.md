@@ -55,6 +55,15 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
   mismo `.ARM.exidx` (0x6d58) y aunque se filtren las reubicaciones relativas (`vita_relfiltro.py`: sigue cayéndose). Es corrupción de
   memoria de la herramienta según el contenido del binario. Se esquiva cambiando la forma del código; arreglo de verdad: otra versión de
   vita-toolchain (descarga: pedir permiso al usuario).
+- **Prueba de estrés de enemigos en la Vita** (`save/stress.txt` de Valdis, con `godmode`; `work/m4/vita_cfg/estres*.sh` respalda y
+  restaura las partidas): en `rmForest02` con Kaho pulsando al azar (`monkey`, hay combate) el límite es **~16–20 enemigos** a 60; con 32+
+  se pierde la mitad de los frames o más (lógica 10–12 ms). **Sin combate, 40 enemigos van a 60 sin perder frames** (lógica 6,5 ms): lo
+  caro es pelear (`oPlayer_Step_1` al atacar pasa de 4 ms, efectos de golpe, dagas de los imps), no el número de enemigos.
+- `place_meeting` medido en la Vita (`save/pmstat`): ~0,5 ms por frame en total, no los 2,4 ms del perfilador general (cronometrar cada
+  integrada lo infla). Excepción: contra `oPoison`, 70–180 µs por llamada (pendiente).
+- **Capa y motor más rápidos** (huellas idénticas en PC con el banco repetible `work/m4/bench_estres.sh`): ordenación por objeto con
+  cubetas en `orderedAlive`, el diagnóstico `[raro]` sin reordenar en cada frame, y en la Vita la capa sin comprobar límites (como la
+  lógica traducida). Estrés sin combate en la Vita: lógica con 16 enemigos 3,7 → 3,2 ms, con 40 enemigos 6,5 → 5,6 ms (−8 a −14 %).
 - `vita-agent fs upload` desde una ruta local ya subida antes devuelve 0 sin dejar el archivo: subir desde una copia nueva en `/tmp` y
   comprobar con `fs list` (lo hacen `work/m4/vita_cfg/medir_*.sh`).
 

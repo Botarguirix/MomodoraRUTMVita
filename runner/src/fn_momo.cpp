@@ -352,7 +352,25 @@ static void logPlace(Game& g, Ctx& c, const char* fn, double x, double y, double
     logf("[pm] f%d %s %s(%g, %g, %s) desde %g,%g -> %s%c", g.frame, g.d.objects[c.self->obj].name.c_str(), fn, x, y, ti >= 0 && ti < (int)g.d.objects.size() ? g.d.objects[ti].name.c_str() : "?",
          (double)c.self->x, (double)c.self->y, hit ? g.d.objects[hit->obj].name.c_str() : "-", 10);
 }
-VS_FN(place_meeting) { Instance* i = placeFirst(g, c, a[0].num(), a[1].num(), a[2].num()); logPlace(g, c, "place_meeting", a[0].num(), a[1].num(), a[2].num(), i); return Value(i ? 1.0 : 0.0); }
+// pruebas: VS_PMSTAT=1 (PC) o save/pmstat (Vita): llamadas, tamano de la lista y tiempo de place_meeting por objetivo, cada 1000 frames
+// (un arreglo fijo y sin std::map/chrono: menos codigo nuevo, por el fallo de vita-elf-create)
+static long gPmN[1024], gPmHit[1024], gPmLista[1024]; static double gPmUs[1024]; extern long gByObjRebuilds; double momoNowUs();
+static void pmStatDump(Game& g) {
+    logf("[pmstat] f%d reconstrucciones de listas por objeto: %.1f/frame (%d instancias)%c", g.frame, gByObjRebuilds / 1000.0, (int)g.insts.size(), 10); gByObjRebuilds = 0;
+    for (int k = 0; k < 1024; k++) if (gPmN[k]) logf("[pmstat] f%d objetivo %s: %ld llamadas (%.1f/frame), %.0f%% choca, %.2f us/llamada, lista %.1f%c", g.frame,
+        k < (int)g.d.objects.size() ? g.d.objects[k].name.c_str() : "otro", gPmN[k], gPmN[k] / 1000.0, 100.0 * gPmHit[k] / gPmN[k], gPmUs[k] / gPmN[k], (double)gPmLista[k] / gPmN[k], 10);
+    for (int k = 0; k < 1024; k++) { gPmN[k] = gPmHit[k] = gPmLista[k] = 0; gPmUs[k] = 0; }
+}
+VS_FN(place_meeting) {
+    static const bool st = std::getenv("VS_PMSTAT") != nullptr || std::ifstream(g.saveDir + "/pmstat").good();
+    if (st) {
+        double t0 = momoNowUs(); Instance* i = placeFirst(g, c, a[0].num(), a[1].num(), a[2].num()); double dt = momoNowUs() - t0;
+        int t = (int)a[2].num(), k = t >= 0 && t < (int)g.d.objects.size() && t < 1023 ? t : 1023;
+        gPmN[k]++; gPmHit[k] += i != nullptr; gPmUs[k] += dt; if (k < 1023) gPmLista[k] += (long)g.instancesOf(t).size();
+        static int lf = -1; if (g.frame % 1000 == 0 && lf != g.frame) { lf = g.frame; pmStatDump(g); }
+        return Value(i ? 1.0 : 0.0);
+    }
+    Instance* i = placeFirst(g, c, a[0].num(), a[1].num(), a[2].num()); logPlace(g, c, "place_meeting", a[0].num(), a[1].num(), a[2].num(), i); return Value(i ? 1.0 : 0.0); }
 VS_FN(instance_place) { Instance* i = placeFirst(g, c, a[0].num(), a[1].num(), a[2].num()); logPlace(g, c, "instance_place", a[0].num(), a[1].num(), a[2].num(), i); return Value(i ? (double)i->id : NOONE); }
 // collision_line: prueba los puntos k/steps del segmento, pero solo los que pueden caer en la caja [l,r]x[t,b] (fuera de ella
 // pointInInstance da falso). El rango se calcula con un paso de margen a cada lado: mismo resultado que probarlos todos.

@@ -493,21 +493,23 @@ void debugTourAfterFrame(Game& g, double stepMs, double drawMs, double frameMs) 
     }
     {   // diagnostico: instancias con valores no finitos o enormes (geometria rota que puede colgar la GPU de la Vita)
         static int avisos = 0;
-        if (avisos < 40) for (Instance* i : g.orderedAlive()) {
-            if (!i->alive) continue;
+        // sin orderedAlive(): ordenaba todas las instancias en cada frame solo para esto (4-5 % del tiempo del ejecutable en PC)
+        if (avisos < 40) for (auto& up : g.insts) { Instance* i = up.get();
+            if (!i || !i->alive) continue;
             float v[9] = {i->x, i->y, i->xscale, i->yscale, i->angle, i->alpha, i->image_index, i->hspeed, i->vspeed};
             bool raro = false; for (float f : v) if (!std::isfinite(f) || std::fabs(f) > 1e6f) raro = true;
             if (raro) { avisos++; logf("[raro] frame %d sala %s %s id %d: x %g y %g xs %g ys %g ang %g alfa %g img %g hsp %g vsp %g%c", g.frame,
                 g.d.rooms[g.room].name.c_str(), g.d.objects[i->obj].name.c_str(), i->id, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], 10); }
         }
     }
-    if (std::getenv("VS_VARSTATS") && g.frame == std::atoi(std::getenv("VS_VARSTATS"))) {   // TEMPORAL: variables por instancia
+    static const char* vst = std::getenv("VS_VARSTATS"); static const char* vdu = std::getenv("VS_VARDUMP");
+    if (vst && g.frame == std::atoi(vst)) {   // TEMPORAL: variables por instancia
         std::vector<std::pair<int,int>> per(g.d.objects.size(), {0, 0}); long tot = 0; int n = 0;
         for (auto& p : g.insts) { per[p->obj].first++; per[p->obj].second += p->vars.size(); tot += p->vars.size(); n++; }
         logf("[vars] %d instancias, media %.1f variables\n", n, n ? (double)tot / n : 0.0);
         for (size_t o = 0; o < per.size(); o++) if (per[o].first) logf("[vars] %-22s x%3d  %5.1f vars\n", g.d.objects[o].name.c_str(), per[o].first, (double)per[o].second / per[o].first);
     }
-    if (const char* e = std::getenv("VS_VARDUMP")) if (g.frame == std::atoi(e)) {   // TEMPORAL: valores numericos de todo
+    if (const char* e = vdu) if (g.frame == std::atoi(e)) {   // TEMPORAL: valores numericos de todo
         for (auto& p : g.insts) if (p->alive) p->vars.forEach([&](int k, const Value& v) {
             if (v.isReal()) logf("[vardump] %s.%s = %.17g\n", g.d.objects[p->obj].name.c_str(), g.d.varNames[k].c_str(), v.r);
             else logf("[vardump] %s.%s = <tipo %d> %s\n", g.d.objects[p->obj].name.c_str(), g.d.varNames[k].c_str(), (int)v.t, v.isStr() ? v.toString().c_str() : ""); });

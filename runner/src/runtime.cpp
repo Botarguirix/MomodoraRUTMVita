@@ -623,8 +623,9 @@ void Game::purgeDead() {
     insts.resize(w);
 }
 
+long gByObjRebuilds = 0;   // pruebas (VS_PMSTAT)
 const std::vector<Instance*>& Game::instancesOf(int obj) const {
-    if (byObjDirty) {
+    if (byObjDirty) { gByObjRebuilds++;
         byObj.resize(d.objects.size());
         for (auto& v : byObj) v.clear();
         for (auto& p : insts) {
@@ -1017,10 +1018,19 @@ bool Game::setBuiltin(int bv, Instance* i, int idx, const Value& v) {
 // GMS 1.x despacha cada evento objeto por objeto (orden de indice de objeto) y, dentro de cada objeto, por
 // orden de creacion. Importa: p.ej. player_wyatt (102) pone persistent=true en su Step y general_control (143)
 // lo desactiva despues para abrir el menu; en orden de creacion el jugador se colaba en status_room.
+// Ordenacion estable por objeto con cubetas (cuenta por objeto): el mismo orden que std::stable_sort, en tiempo lineal y sin
+// el bufer temporal de la mezcla (se llama en cada frame; en PC era ~7 % del ejecutable con 40 enemigos).
 std::vector<Instance*> Game::orderedAlive() {
-    std::vector<Instance*> v; v.reserve(insts.size());
-    for (auto& p : insts) if (p->alive && p->active) v.push_back(p.get());
-    std::stable_sort(v.begin(), v.end(), [](const Instance* a, const Instance* b) { return a->obj < b->obj; });
+    static std::vector<Instance*> tmp; static std::vector<int> cnt;
+    tmp.clear(); int maxObj = -1; bool raro = false;
+    for (auto& p : insts) if (p->alive && p->active) { tmp.push_back(p.get()); if (p->obj > maxObj) maxObj = p->obj; if (p->obj < 0) raro = true; }
+    std::vector<Instance*> v(tmp.size());
+    if (raro || maxObj > 1000000) {   // no deberia pasar: el camino de siempre
+        v = tmp; std::stable_sort(v.begin(), v.end(), [](const Instance* a, const Instance* b) { return a->obj < b->obj; }); return v; }
+    cnt.assign((size_t)maxObj + 2, 0);
+    for (Instance* i : tmp) cnt[(size_t)i->obj + 1]++;
+    for (size_t k = 1; k < cnt.size(); k++) cnt[k] += cnt[k - 1];
+    for (Instance* i : tmp) v[(size_t)cnt[(size_t)i->obj]++] = i;
     return v;
 }
 

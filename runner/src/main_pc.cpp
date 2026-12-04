@@ -129,7 +129,7 @@ int main(int argc, char** argv) {
     std::string gameDir = argc > 2 ? argv[2] : "C:/Program Files (x86)/Steam/steamapps/common/ValdisStoryAbyssalCity";
     std::string saveDir = argc > 3 ? argv[3] : "build/save";
     int detSeed = -1, hashEvery = 0; bool noAot = false; const char* samplePath = nullptr;
-    int benchFrom = -1; double benchStep = 0, benchDraw = 0; long benchN = 0;
+    int benchFrom = -1; double benchStep = 0, benchDraw = 0, benchAfter = 0; long benchN = 0;
     int discardEvery = 0;
     int maxFrames = -1; int scale = 1; bool turbo = false, prof = false, profCode = false; int budgetMB = 1024;
     std::vector<std::pair<int, std::string>> shots;
@@ -327,7 +327,8 @@ int main(int argc, char** argv) {
         glFinish();
         double drawMs = (SDL_GetPerformanceCounter() - d0) * 1000.0 / freq;
         game.perfFrame(stepMs, drawMs);
-        vs::debugTourAfterFrame(game, stepMs, drawMs, stepMs + drawMs);
+        { uint64_t a0 = SDL_GetPerformanceCounter(); vs::debugTourAfterFrame(game, stepMs, drawMs, stepMs + drawMs);
+          if (benchFrom >= 0 && game.frame >= benchFrom) benchAfter += (SDL_GetPerformanceCounter() - a0) * 1000.0 / freq; }
         if (benchFrom >= 0 && game.frame >= benchFrom) { benchStep += stepMs; benchDraw += drawMs; benchN += steps; }
 #ifdef _WIN32
         if (samplePath && benchFrom >= 0) { if (!gSampThread) startSampler(); gSampOn = game.frame >= benchFrom; }
@@ -351,7 +352,7 @@ int main(int argc, char** argv) {
 #ifdef _WIN32
     if (samplePath && gSampThread) stopSampler(samplePath);
 #endif
-    if (benchN) std::printf("bench: logica %.3f ms/frame, render %.3f ms/frame (%ld frames)\n", benchStep / benchN, benchDraw / benchN, benchN);
+    if (benchN) std::printf("bench: logica %.3f ms/frame, render %.3f ms/frame, tras el frame %.3f ms/frame (%ld frames)\n", benchStep / benchN, benchDraw / benchN, benchAfter / benchN, benchN);
     std::printf("fin: frame=%d room=%s instrucciones=%llu\n", game.frame, game.d.rooms[game.room].name.c_str(), (unsigned long long)game.insCount);
     if (dev) SDL_CloseAudioDevice(dev);
     bgio::flush();
