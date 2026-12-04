@@ -740,7 +740,8 @@ bool Game::pointInInstance(const Instance* i, double px, double py) const {
         if (std::abs(px - i->x) > R || std::abs(py - i->y) > R) return false;
     }
     double l, t, r, b; bbox(i, l, t, r, b);
-    if (px < l || px > r || py < t || py > b) return false;
+    // CInstance::Collision_Point (Mac): la caja entera va de left a right + 1 (el pixel right se cuenta entero), como PtXf::test
+    if (px < l || px >= r + 1 || py < t || py >= b + 1) return false;
     int m = maskOf(i);
     if (m < 0) return false;
     const RSprite& s = sprites[m];
@@ -1446,6 +1447,9 @@ void Game::step() {
                     if (e.code >= 0 && !eventBlocked(i, EV_COLLISION)) {
                         static const char* lc0 = std::getenv("VS_LOGCOL"); static int nlc = 0; const char* lc = lc0 ? lc0 : gLogColObj.empty() ? nullptr : gLogColObj.c_str();   // pruebas: anota las colisiones de ese objeto
                         if (lc && nlc < 60 && d.objects[i->obj].name == lc) { nlc++; { double l1, t1, r1, b1, l2, t2, r2, b2; bbox(i, l1, t1, r1, b1); bbox(o, l2, t2, r2, b2); logf("[colision] f%d %s (obj %d) caja %g,%g-%g,%g spr %d con %s (obj %d) caja %g,%g-%g,%g spr %d x %g y %g%c", frame, lc, i->obj, l1, t1, r1, b1, i->sprite, d.objects[o->obj].name.c_str(), o->obj, l2, t2, r2, b2, o->sprite, (double)o->x, (double)o->y, 10); } }
+                        { static int cf0 = -2, cf1 = -1; if (cf0 == -2) { cf0 = -1; if (const char* q = std::getenv("VS_LOGCOLF")) std::sscanf(q, "%d %d", &cf0, &cf1); }   // pruebas: todas las colisiones en esos frames
+                          if (cf0 >= 0 && frame >= cf0 && frame <= cf1) { double l1, t1, r1, b1, l2, t2, r2, b2; bbox(i, l1, t1, r1, b1); bbox(o, l2, t2, r2, b2);
+                            logf("[colision] f%d %s %g,%g caja %g,%g-%g,%g con %s %g,%g caja %g,%g-%g,%g%c", frame, d.objects[i->obj].name.c_str(), (double)i->x, (double)i->y, l1, t1, r1, b1, d.objects[o->obj].name.c_str(), (double)o->x, (double)o->y, l2, t2, r2, b2, 10); } }
                         evStack.push_back({e.owner, EV_COLLISION, target}); Ctx c{i, o}; call(e.code, c, nullptr, 0); evStack.pop_back(); }   // apilado: event_inherited busca el evento del padre
                 }
             };

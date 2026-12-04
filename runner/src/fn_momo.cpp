@@ -345,9 +345,11 @@ static Instance* placeFirst(Game& g, Ctx& c, double x, double y, double target) 
 static void logPlace(Game& g, Ctx& c, const char* fn, double x, double y, double t, Instance* hit) {
     static int f0 = -1, f1 = -1; static std::string ob = "oPlayer"; static bool rd = false;
     if (!rd) { rd = true; if (const char* e = std::getenv("VS_LOGPM")) { char b[64] = ""; if (std::sscanf(e, "%d %d %63s", &f0, &f1, b) >= 3) ob = b; } }
-    if (f0 < 0 || g.frame < f0 || g.frame > f1 || !c.self || c.self->obj < 0 || g.d.objects[c.self->obj].name != ob) return;
+    if (f0 < 0 || g.frame < f0 || g.frame > f1 || !c.self || c.self->obj < 0) return;
     int ti = (int)t;
-    logf("[pm] f%d %s(%g, %g, %s) desde %g,%g -> %s%c", g.frame, fn, x, y, ti >= 0 && ti < (int)g.d.objects.size() ? g.d.objects[ti].name.c_str() : "?",
+    if (ob == "*") { if (!hit || g.d.objects[hit->obj].name != "oPlayer") return; }   // "*": cualquiera que encuentre a oPlayer
+    else if (g.d.objects[c.self->obj].name != ob) return;
+    logf("[pm] f%d %s %s(%g, %g, %s) desde %g,%g -> %s%c", g.frame, g.d.objects[c.self->obj].name.c_str(), fn, x, y, ti >= 0 && ti < (int)g.d.objects.size() ? g.d.objects[ti].name.c_str() : "?",
          (double)c.self->x, (double)c.self->y, hit ? g.d.objects[hit->obj].name.c_str() : "-", 10);
 }
 VS_FN(place_meeting) { Instance* i = placeFirst(g, c, a[0].num(), a[1].num(), a[2].num()); logPlace(g, c, "place_meeting", a[0].num(), a[1].num(), a[2].num(), i); return Value(i ? 1.0 : 0.0); }

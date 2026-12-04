@@ -27,6 +27,15 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
   (`convert_vsd.cpp` o `tools/mixta/exportar_paths.py`; lo sube `subir_datos.sh`), variables `path_*`, `path_start`/`path_end` y el
   avance por paso (CPath de GMS 1.4: curva suavizada, acciones al final, evento Other 8). Con una partida sin el evento 14 que arranca en
   `rmForest17`, el runner y el original muestran la misma pelea (mismas posiciones y Kaho muere en el mismo frame sin tocar nada).
+- **Huella de la pelea con Edea (M4):** `huella_orig.py` traza además otro objeto con `M4_OBJ2=gml_Object_X_Step_0` (`huella2.txt`).
+  Edea (`oEdeaBoss`) y su cuerpo (`oPPBody`) siguen el path del original a la centésima, curva incluida, hasta que eligen ataque: sus
+  scripts (`edea_2..4`) usan `random`/`irandom` y las dos partes siembran con el reloj, así que a partir de ahí cada pasada es distinta
+  (en el runner Kaho recibía un golpe en una pasada y en otra no). Para comparar combates 1:1 hace falta fijar la semilla en los dos
+  lados (en el original, interceptando `randomize` desde el trazador).
+- **`pointInInstance`** (`position_meeting`, `collision_point`/`line`): caja de `left` a `right + 1` como `CInstance::Collision_Point`
+  del original. Queda distinto del original: el original redondea punto e instancia con `lrint`, rota con el signo contrario, y su
+  `collision_line` recorta el segmento a la caja y recorre la máscara (`PreciseCollisionLine`) en vez de muestrear puntos. En Momodora
+  `collision_line` solo lo usan las prensas y un esqueleto, y `collision_point` nadie; las paredes de Kaho van por `place_meeting`.
 - **Paredes atravesables:** falta que el usuario diga en qué salas (pueden ser la misma causa que las escaleras).
 - **TRUCOS:** la fuente original del juego es la mejor; se deja así y al final del proyecto se quita la opción de fuente.
 - **Calidad gráfica (opción `gfx` del juego, variable global 76):** la leen `oMain_Draw_77` (shaders de color por zona y el reflejo del
@@ -35,6 +44,19 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
   media igual (15,1/15,0; 15,4/15,7; 12,8/12,8 ms). En esas salas lo que pesa es la lógica (~8 ms), no lo que quita Low: poner Low por
   defecto no arregla los fps. Falta saber en qué sala vio el usuario la mejora. `rmCity02`, `rmChurch12` y `rmCourtyard` ya van a 60 en
   High (0 / 2,1 / 0 % perdidos).
+- **Partida de la Vita cambiada (tarde del 03-12):** `slot1.sav` avanzó (+4 min, eventos 58/175, objeto 6 equipado; la anterior está en
+  `save/respaldo/2`). Con ella `rmForest15` tiene ~230 instancias en vez de ~720 y las cifras de arriba ya no se pueden comparar. Mismo
+  recorrido con la partida nueva: `rmForest15` **0,0 %** perdidos, `rmWinterForest03` 2,7–8,9 % (varía entre pasadas), `rmChurch14` 0 %;
+  sin ningún atajo nativo: 0,1 % / 31,6 %.
+- **Atajos de partículas** (`stage1_particle`, `stage1_background_particle`, `forest_leaf_particle` Draw; fuera del repositorio): idénticos
+  en PC (capturas y huellas), pero en la Vita sin ganancia apreciable (2,7 % sin ellos frente a 8,9 % con ellos en `rmWinterForest03`,
+  dentro del ruido). Se dejan desactivados.
+- **`vita-elf-create` vuelve a caerse (0xC0000374)** con cambios pequeños y sin relación (un atajo, unas líneas en `main_vita.cpp`), con el
+  mismo `.ARM.exidx` (0x6d58) y aunque se filtren las reubicaciones relativas (`vita_relfiltro.py`: sigue cayéndose). Es corrupción de
+  memoria de la herramienta según el contenido del binario. Se esquiva cambiando la forma del código; arreglo de verdad: otra versión de
+  vita-toolchain (descarga: pedir permiso al usuario).
+- `vita-agent fs upload` desde una ruta local ya subida antes devuelve 0 sin dejar el archivo: subir desde una copia nueva en `/tmp` y
+  comprobar con `fs list` (lo hacen `work/m4/vita_cfg/medir_*.sh`).
 
 ## Estado y siguientes pasos (03-12-2026)
 

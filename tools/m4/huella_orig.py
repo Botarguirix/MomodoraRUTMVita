@@ -114,6 +114,9 @@ def bp(nombre):
     bps[a] = (nombre, rd(a, 1)); wr(a, b"\xcc")
 
 
+# M4_OBJ2=gml_Object_X_Step_0: ademas, huella2.txt con x, y, sprite e imagen de cada instancia que corra ese evento (frame a frame)
+OBJ2 = os.environ.get("M4_OBJ2", "")
+for n in [OBJ2] if OBJ2 else []: bp(n)
 for n in ["gml_Object_oPlayer_Step_1", "gml_Object_oMain_Step_0"] + [f"gml_Object_{o}_Step_0" for o in sin] + \
          [n for n in addr if n.startswith("gml_Room_") and n.endswith("_Create")]:
     if n in addr: bp(n)
@@ -127,6 +130,7 @@ regs = Regs()
 frame = -1; f0 = -1; p0 = -1; salaAct = "?"; vistos = set(); vistosAnt = set(); hn = 0
 hu = open(os.path.join(out, "huella.txt"), "w"); va = open(os.path.join(out, "vars.txt"), "w"); NSLOTS = int(os.environ.get("M4_CASILLAS", "1111"))
 lg = open(os.path.join(out, "trazador.log"), "w")
+h2 = open(os.path.join(out, "huella2.txt"), "w")
 t0 = time.time()
 sig = 0
 while True:
@@ -184,6 +188,11 @@ while True:
                     o.append(f"{k}=s:" + "".join("_" if c == " " or ord(c) < 32 else c for c in t))
                 elif kd == 2: o.append(f"{k}=A")
         va.write(" ".join(o) + "\n"); hn += 1
+    elif OBJ2 and nombre == OBJ2:
+        self = struct.unpack("<I", rd(esp + 4, 4))[0]
+        b = rd(self + 0x60, 8); spr = struct.unpack_from("<i", b, 0)[0]; img = struct.unpack_from("<f", b, 4)[0]
+        xx, yy = struct.unpack("<ff", rd(self + 0x88, 8))
+        h2.write(f"f {frame} x {xx:.9g} y {yy:.9g} spr {spr} img {img:.9g}\n")
     elif nombre == "gml_Object_oMain_Step_0":
         frame += 1
         if f0 < 0: f0 = frame
@@ -211,6 +220,6 @@ while True:
     wr(a, orig); regs.rip = a; libc.ptrace(SETREGS, pid, None, ctypes.byref(regs))
     libc.ptrace(STEP, pid, None, None); os.waitpid(pid, WALL)
     wr(a, b"\xcc")
-hu.close(); va.close(); lg.close()
+hu.close(); va.close(); lg.close(); h2.close()
 try: os.kill(pid, signal.SIGKILL)
 except OSError: pass
