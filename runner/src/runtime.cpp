@@ -795,6 +795,11 @@ struct PtXf {
     // columnas de la fila py donde el punto PUEDE caer dentro de la mascara (con 2 px de margen): fuera es seguro false
     void rowRange(double py, int& lo, int& hi) const {
         if (!precise || zero) return;
+        // solo la caja de los pixeles puestos de la mascara (fuera de ella test() da false): sNothing, la mascara vacia
+        // del veneno que se desvanece (oEnemyPoison), recorria el cruce entero pixel a pixel (cientos de us en la Vita)
+        m->bounds();
+        if (m->bx1 < m->bx0) { lo = 1; hi = 0; return; }
+        const double X0 = m->bx0, XW = m->bx1 + 1 - m->bx0, Y0 = m->by0, YW = m->by1 + 1 - m->by0;
         double dy = py - y, lx = -1e18, hx = 1e18;
         // sx = (dx*ca - dy*sa)/xs + ox en [0, w) ; sy = (dx*sa + dy*ca)/ys + oy en [0, h)
         auto lim = [&](double A, double B, double W) {   // A*dx + B en [0, W)
@@ -803,8 +808,8 @@ struct PtXf {
             if (d0 > d1) std::swap(d0, d1);
             lx = std::max(lx, d0); hx = std::min(hx, d1);
         };
-        if (rot) { lim(ca / xs, -dy * sa / xs + ox, m->w); lim(sa / ys, dy * ca / ys + oy, m->h); }
-        else { lim(1 / xs, ox, m->w); if (dy / ys + oy < -1 || dy / ys + oy > m->h + 1) { lx = 1; hx = 0; } }
+        if (rot) { lim(ca / xs, -dy * sa / xs + ox - X0, XW); lim(sa / ys, dy * ca / ys + oy - Y0, YW); }
+        else { lim(1 / xs, ox - X0, XW); if (dy / ys + oy - Y0 < -1 || dy / ys + oy - Y0 > YW + 1) { lx = 1; hx = 0; } }
         if (lx > hx) { lo = 1; hi = 0; return; }
         double fl = std::floor(x + lx) - 2, fh = std::ceil(x + hx) + 2;
         if (fl > lo) lo = fl > 2e9 ? 2000000000 : (int)fl;
@@ -827,6 +832,7 @@ bool Game::instancesCollide(const Instance* a, const Instance* b) const {
     // 100-220 ms en la Vita. Ahora se prepara cada instancia una vez y en cada fila solo se prueban las columnas donde
     // las mascaras precisas pueden estar. Resultado identico (VS_COLCHECK lo compara con el metodo anterior).
     PtXf A, B; A.init(*this, a); B.init(*this, b);
+    if ((A.precise && A.m->empty()) || (B.precise && B.m->empty())) return false;   // mascara precisa vacia: nunca choca
     bool hit = false;
     for (int y = t; y <= bo && !hit; y++) {
         int lo = l, hi = r;
@@ -856,7 +862,8 @@ bool Game::rectInInstance(const Instance* i, double l, double t, double r, doubl
     const RSprite& s = sprites[maskOf(i)];
     if (!prec || !s.precise || s.masks.empty()) return true;
     int L = (int)std::max(il, l), R = (int)std::min(ir, r), T = (int)std::max(it, t), B = (int)std::min(ib, b);
-    PtXf P; P.init(*this, i);   // igual que instancesCollide: preparado una vez y solo las columnas posibles de cada fila
+    PtXf P; P.init(*this, i);
+    if (P.precise && P.m->empty()) return false;   // igual que instancesCollide: preparado una vez y solo las columnas posibles de cada fila
     bool hit = false;
     for (int y = T; y <= B && !hit; y++) {
         int lo = L, hi = R; P.rowRange(y + 0.5, lo, hi);

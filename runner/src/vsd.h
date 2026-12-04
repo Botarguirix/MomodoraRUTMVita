@@ -1,5 +1,6 @@
 // Lector del formato VSD (exportado desde data.win por tools/export_vsdata.csx).
 #pragma once
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -14,6 +15,16 @@ struct Mask { uint32_t w = 0, h = 0; std::vector<uint8_t> bits; // filas de (w+7
         uint32_t stride = (w + 7) / 8;
         return (bits[y * stride + (x >> 3)] >> (7 - (x & 7))) & 1;
     }
+    // caja de los pixeles puestos (calculada la primera vez): fuera de ella get() es siempre false. Vacia: bx0 > bx1
+    mutable int bx0 = 0, by0 = 0, bx1 = -1, by1 = -1; mutable bool bReady = false;
+    void bounds() const {
+        if (bReady) return;
+        bReady = true; bx0 = (int)w; by0 = (int)h; bx1 = -1; by1 = -1;
+        for (uint32_t y = 0; y < h; y++) for (uint32_t x = 0; x < w; x++)
+            if (get((int)x, (int)y)) { bx0 = std::min(bx0, (int)x); bx1 = std::max(bx1, (int)x); by0 = std::min(by0, (int)y); by1 = std::max(by1, (int)y); }
+        if (bx1 < 0) { bx0 = 0; by0 = 0; bx1 = -1; by1 = -1; }
+    }
+    bool empty() const { bounds(); return bx1 < bx0; }
 };
 struct Sprite {
     std::string name; uint32_t w = 0, h = 0; int ox = 0, oy = 0;

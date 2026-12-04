@@ -76,6 +76,14 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
   5,6 → 4,6 ms, con 16 3,2 → 2,7 ms; en combate, con 20–28 enemigos 5,9–6,2 → 4,5–4,8 ms. Desensamblado legible con
   `work/m4/dis_*.txt` (`tools/m4/macdis.py` + `tools/m4/yyclift.py`; la salida deriva del juego: solo en work/). Pendiente: `oPlayer_Step_1` (1–3 ms por frame en la Vita, picos de 10 ms al atacar, sin un script dominante: es su propio
   código), `oFxProjectile_Draw` (~0,11 ms cada uno). En la Vita, los cronómetros por script vuelven a tirar vita-elf-create: solo en PC.
+  **Veneno (04-12-2026)**: los picos de 4–10 ms de `oPlayer_Step_1` eran `place_meeting(…, oPoison)` (Kaho y cada enemigo, ~15
+  llamadas por frame): al desvanecerse, `oEnemyPoison` pasa a la máscara `sNothing` (32×32, precisa y sin ningún píxel) y cada
+  cruce de cajas se probaba píxel a píxel entero sin chocar (56–411 µs por llamada en la Vita, hasta ~3 ms por frame). Ahora cada
+  máscara guarda la caja de sus píxeles puestos (`Mask::bounds`) y `PtXf::rowRange` solo prueba ahí; una máscara vacía no choca
+  nunca. Mismo resultado (`VS_COLCHECK` sin diferencias, huellas idénticas). En la Vita: 4–28 µs por llamada; sin perfilador y con
+  combate, 32 enemigos 0 % de frames perdidos (antes 8,2 %), 36 enemigos 6,8 % (antes 24,6 %), lógica 4,6–5,8 ms (antes 6,6–8,2).
+  `oPlayer_Step_1` sigue en ~1,0–1,5 ms: ~10 000 instrucciones x86 por frame repartidas por todo el evento (517 KB de ARM), sin una
+  parte dominante; abaratarlo exigiría portar el evento entero.
 - `vita-agent fs upload` desde una ruta local ya subida antes devuelve 0 sin dejar el archivo: subir desde una copia nueva en `/tmp` y
   comprobar con `fs list` (lo hacen `work/m4/vita_cfg/medir_*.sh`).
 
