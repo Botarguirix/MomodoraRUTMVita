@@ -74,7 +74,7 @@ if(VITA)
     # el runtime registra las funciones con constructores estaticos: no descartar objetos
     target_compile_options(vsvita PRIVATE -O3 -Wall -Wno-unused-function -fno-fast-math -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables)   # sin tablas de desenrollado: vita-elf-create (SDK 2026-08) se cae con mas de ~4958 entradas .ARM.exidx
     # modo pruebas sin golpes: playerHit/playerHurt pasan por yyc.cpp (__wrap_), que con el modo dios no hacen nada
-    target_link_options(vsvita PRIVATE -Wl,--wrap=F_beb00 -Wl,--wrap=F_bc6e3 -Wl,--wrap=F_ca757 -Wl,--wrap=F_1ea98f -Wl,--wrap=F_85928 -Wl,--wrap=F_11259)
+    target_link_options(vsvita PRIVATE -Wl,--wrap=F_beb00 -Wl,--wrap=F_bc6e3 -Wl,--wrap=F_ca757 -Wl,--wrap=F_1ea98f -Wl,--wrap=F_85928 -Wl,--wrap=F_11259 -Wl,--wrap=F_15014 -Wl,--wrap=F_13c27)
     target_link_libraries(vsvita PRIVATE momogml
         vitaGL vitashark SceShaccCgExt mathneon taihen_stub SceShaccCg_stub
         vorbisfile vorbis ogg z
@@ -93,7 +93,7 @@ elseif(NOT VS_TOOLS_ONLY)
     target_include_directories(vsrunner PRIVATE src ${SDL2_INCLUDE_DIRS} ${MOMO_XLRT_DIR})
     target_compile_options(vsrunner PRIVATE -O2 -Wall -Wno-unused-function -fno-fast-math)
     target_link_libraries(vsrunner PRIVATE ${SDL2_LIBRARIES} OpenGL::GL vorbisfile vorbis ogg z ${MOMO_GML_LIB})
-    target_link_options(vsrunner PRIVATE -Wl,--wrap=F_beb00 -Wl,--wrap=F_bc6e3 -Wl,--wrap=F_ca757 -Wl,--wrap=F_1ea98f -Wl,--wrap=F_85928 -Wl,--wrap=F_11259)   # modo pruebas sin golpes (yyc.cpp)
+    target_link_options(vsrunner PRIVATE -Wl,--wrap=F_beb00 -Wl,--wrap=F_bc6e3 -Wl,--wrap=F_ca757 -Wl,--wrap=F_1ea98f -Wl,--wrap=F_85928 -Wl,--wrap=F_11259 -Wl,--wrap=F_15014 -Wl,--wrap=F_4b1c -Wl,--wrap=F_a4b5 -Wl,--wrap=F_130e6 -Wl,--wrap=F_13c27 -Wl,--wrap=F_14ddb -Wl,--wrap=F_b0593 -Wl,--wrap=F_40ae1 -Wl,--wrap=F_1bb956 -Wl,--wrap=F_406f4 -Wl,--wrap=F_b2c30 -Wl,--wrap=F_2b7c2 -Wl,--wrap=F_2c13c -Wl,--wrap=F_260560 -Wl,--wrap=F_b57f6 -Wl,--wrap=F_1bce04 -Wl,--wrap=F_412d0 -Wl,--wrap=F_50cc3 -Wl,--wrap=F_c1ad2 -Wl,--wrap=F_39327)   # modo pruebas sin golpes (yyc.cpp)
     if(WIN32)
         target_link_libraries(vsrunner PRIVATE winmm)
     endif()

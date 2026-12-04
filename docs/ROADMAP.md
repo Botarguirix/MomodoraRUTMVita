@@ -64,6 +64,15 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
 - **Capa y motor más rápidos** (huellas idénticas en PC con el banco repetible `work/m4/bench_estres.sh`): ordenación por objeto con
   cubetas en `orderedAlive`, el diagnóstico `[raro]` sin reordenar en cada frame, y en la Vita la capa sin comprobar límites (como la
   lógica traducida). Estrés sin combate en la Vita: lógica con 16 enemigos 3,7 → 3,2 ms, con 40 enemigos 6,5 → 5,6 ms (−8 a −14 %).
+- **Combate** (03-12-2026). Cronómetro inclusivo por script en PC (`YYC_PERFIL`, `[yycperfil] scripts`; envoltorios `--wrap`): lo que
+  crece con los enemigos es su física, `stepPhysics` (~140 µs por llamada en la Vita) y `stepGravity` (~42 µs); al morir sueltan
+  monedas (`oMoney`), que usan la misma física. Atajos nativos (en `atajos_juego.inc`, local) de `platformMeeting` (la mitad del coste de
+  `stepPhysics`) y `stepGravity` (con `approach` en nativo), cada uno con su modo de comparación (`VS_PMTCOMP`, `VS_SGCOMP`: 0
+  diferencias en >50 000 llamadas) y huellas idénticas en los tres bancos (combate, sin combate, `rmChurch14` con plataformas). PC
+  en combate: lógica 0,68 → 0,53 ms. Vita con 36–40 enemigos en combate: lógica 8,2–9,9 → 7,3 ms y frames perdidos 18–41 % → 8–10 %;
+  el límite pasa a ser el dibujo. El modo `monkey` a veces saca a Kaho de la sala (ruido en las medidas). Pendiente: `stepPhysics`
+  entero (23 KB de x86), `oPlayer_Step_1` (1–3 ms por frame en la Vita, picos de 10 ms al atacar, sin un script dominante: es su propio
+  código), `oFxProjectile_Draw` (~0,11 ms cada uno). En la Vita, los cronómetros por script vuelven a tirar vita-elf-create: solo en PC.
 - `vita-agent fs upload` desde una ruta local ya subida antes devuelve 0 sin dejar el archivo: subir desde una copia nueva en `/tmp` y
   comprobar con `fs list` (lo hacen `work/m4/vita_cfg/medir_*.sh`).
 

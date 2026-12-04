@@ -787,6 +787,24 @@ SCRIPT_WRAP(ca757)
 SCRIPT_WRAP(1ea98f)
 SCRIPT_WRAP(85928)
 SCRIPT_WRAP(11259)
+SCRIPT_WRAP(15014)
+#ifndef __vita__   // (en la Vita, con estos envoltorios vita-elf-create del SDK se cae: 03-12-2026)
+// Tiempo inclusivo de algunos scripts con el perfilador (YYC_PERFIL). Cada uno con su -Wl,--wrap en CMakeLists.txt.
+// Sin perfilador cuesta una comprobacion por llamada.
+static const int kPfScrN = 19;
+static double gPfScr[kPfScrN]; static long gPfScrN[kPfScrN]; static int gPfScrDepth[kPfScrN];
+static const char* const kPfScrName[kPfScrN] = {"stepPhysics", "stepPhysicsPlayer", "stepPhysicsSimple", "stepGravity", "stepGravitySimple", "isEquipped", "setSpriteExt", "playSound", "setSprite", "inventoryHasItem", "checkRight", "checkLeft", "setPlayerAnimations", "playerMove", "playSoundExt", "animEnd", "isCutscene", "playerPushOutWall", "setPS4Led"};
+#define SCRIPT_TIMED(a, k) extern "C" void __real_F_##a(CPU* c); extern "C" void __wrap_F_##a(CPU* c) {         if (!gYycPerf || gPfScrDepth[k]) { __real_F_##a(c); return; }         gPfScrDepth[k]++; double t0 = nowUs(); __real_F_##a(c); gPfScr[k] += nowUs() - t0; gPfScrN[k]++; gPfScrDepth[k]--; }
+// los dos a la vez: cronometro y atajo del juego (como SCRIPT_WRAP)
+#define SCRIPT_WRAP_T(a, k) static ScriptHook gHook_##a = nullptr; extern "C" void __real_F_##a(CPU* c);     static inline void callHook_##a(CPU* c) {         if (gHook_##a) { uint32_t sp = c->r[4], res = LD32(sp + 12), args = LD32(sp + 20); int argc = (int)LD32(sp + 16);             if (gHook_##a(hostOf(LD32(sp + 4)), hostOf(LD32(sp + 8)), res, argc, args)) { c->r[0] = res; c->r[4] += 4; return; } }         __real_F_##a(c); }     extern "C" void __wrap_F_##a(CPU* c) {         if (!gYycPerf || gPfScrDepth[k]) { callHook_##a(c); return; }         gPfScrDepth[k]++; double t0 = nowUs(); callHook_##a(c); gPfScr[k] += nowUs() - t0; gPfScrN[k]++; gPfScrDepth[k]--; }
+SCRIPT_TIMED(4b1c, 0) SCRIPT_TIMED(a4b5, 1) SCRIPT_TIMED(130e6, 2) SCRIPT_WRAP_T(13c27, 3) SCRIPT_TIMED(14ddb, 4) SCRIPT_TIMED(b0593, 5) SCRIPT_TIMED(40ae1, 6) SCRIPT_TIMED(1bb956, 7) SCRIPT_TIMED(406f4, 8) SCRIPT_TIMED(b2c30, 9) SCRIPT_TIMED(2b7c2, 10) SCRIPT_TIMED(2c13c, 11) SCRIPT_TIMED(260560, 12) SCRIPT_TIMED(b57f6, 13) SCRIPT_TIMED(1bce04, 14) SCRIPT_TIMED(412d0, 15) SCRIPT_TIMED(50cc3, 16) SCRIPT_TIMED(c1ad2, 17) SCRIPT_TIMED(39327, 18)
+static void pfScrDump(double n) {
+    std::string o; for (int k = 0; k < kPfScrN; k++) { if (!gPfScrN[k]) continue; char b[96]; std::snprintf(b, sizeof b, "%s x%.1f=%.3f ", kPfScrName[k], gPfScrN[k] / n, gPfScr[k] / n / 1000); o += b; gPfScr[k] = 0; gPfScrN[k] = 0; }
+    logf("[yycperfil] scripts (inclusivo, ms/frame): %s%c", o.c_str(), 10); }
+#else
+SCRIPT_WRAP(13c27)
+static void pfScrDump(double) {}
+#endif
 static std::unordered_map<std::string, int> gUserVarSlot;   // nombre de variable de usuario -> casilla
 typedef bool (*NativeFn)(Instance* self, Instance* other);
 static std::vector<NativeFn> gNative;
@@ -1066,6 +1084,7 @@ void yycPerfFrame(int frame) {   // llamado por el runner al final de cada frame
     { std::vector<std::pair<double, std::string>> w; for (auto& [k, e] : gPfEvFn) w.push_back({e.first, (gFnPlain.empty() ? std::string(XL_NAME[k]) : gFnPlain[k]) + " x" + std::to_string((long)(e.second / n))});
       std::sort(w.rbegin(), w.rend()); std::string q; for (size_t i = 0; i < w.size() && i < 16; i++) { char b[32]; std::snprintf(b, sizeof b, "=%.2f ", w[i].first / n / 1000); q += w[i].second + b; }
       logf("[yycperfil] eventos mas caros (ms/frame): %s\n", q.c_str()); gPfEvFn.clear(); }
+    pfScrDump(n);
     gPfEvent = gPfImp = gPfBuiltin = 0; gPfImpN = gPfBuiltinN = 0; gPfFn.clear();
 }
 void yycReport() {
