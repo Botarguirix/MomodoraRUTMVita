@@ -758,10 +758,25 @@ static void applyBlend() {
 
 // el estado de mezcla solo se toca aqui (setBlend/setBlendExt/copyForSelfDraw, siempre por applyBlend): si no cambia, ni se vacia el
 // lote ni se llama a GL (los Draw del juego ponen draw_set_blend_mode(1) y (0) por instancia; en la Vita eran ~26 us por llamada)
-static void setBlendState(int eq, GLenum src, GLenum dst) {
-    if (eq == gBlendEq && (int)src == gBlendSrc && (int)dst == gBlendDst) return;
-    flush(); gBlendEq = eq; gBlendSrc = src; gBlendDst = dst; applyBlend();
+// Perezoso (VS_SINESTADOPEREZOSO: como antes): se guarda el estado pedido y solo se aplica (vaciando el lote) cuando de verdad se va a
+// dibujar algo con el (syncState, desde bindBatch y quadReplay). Asi "mezcla 0 -> 1" sin dibujos entre medias no corta el lote:
+// las particulas que ponen draw_set_blend_mode(1)/(0) y texture_set_interpolation por instancia van en un solo lote.
+static int gWantEq = 0, gWantSrc = GL_SRC_ALPHA, gWantDst = GL_ONE_MINUS_SRC_ALPHA; static bool gWantLinear = false, gWantRepeat = false, gStateDirty = false;
+static const bool gStateEager = std::getenv("VS_SINESTADOPEREZOSO") != nullptr;
+static void syncState() {
+    if (!gStateDirty) return;
+    gStateDirty = false;
+    bool bl = gWantEq != gBlendEq || gWantSrc != gBlendSrc || gWantDst != gBlendDst;
+    if (!bl && gWantLinear == gLinear && gWantRepeat == gRepeat) return;
+    flush();
+    if (bl) { gBlendEq = gWantEq; gBlendSrc = gWantSrc; gBlendDst = gWantDst; applyBlend(); }
+    gLinear = gWantLinear; gRepeat = gWantRepeat;
 }
+static void markState() {
+    gStateDirty = gWantEq != gBlendEq || gWantSrc != gBlendSrc || gWantDst != gBlendDst || gWantLinear != gLinear || gWantRepeat != gRepeat;
+    if (gStateEager) syncState();
+}
+static void setBlendState(int eq, GLenum src, GLenum dst) { gWantEq = eq; gWantSrc = (int)src; gWantDst = (int)dst; markState(); }
 void setBlend(int mode) {
     switch (mode) {
         case 1: setBlendState(0, GL_SRC_ALPHA, GL_ONE); break;                  // bm_add
@@ -781,8 +796,8 @@ static GLenum gmBlend(int b) {
 }
 
 void setBlendExt(int s, int d) { setBlendState(0, gmBlend(s), gmBlend(d)); }
-void setFilter(bool linear) { if (linear != gLinear) { flush(); gLinear = linear; } }
-void setRepeat(bool r) { if (r != gRepeat) { flush(); gRepeat = r; } }
+void setFilter(bool linear) { gWantLinear = linear; markState(); }
+void setRepeat(bool r) { gWantRepeat = r; markState(); }
 
 uint64_t gVertsTotal = 0, gDrawsTotal = 0;   // vertices y lotes enviados (perfilador de dibujo)
 void flush();
@@ -857,6 +872,7 @@ static inline Vtx mk(float x, float y, float u, float v, uint32_t c, float a) {
 }
 
 static void bindBatch(int tex, int verts) {
+    syncState();
     if (tex != gBatchTex || gBatch.size() + verts > 6 * 4096) { flush(); gBatchTex = tex; }
 }
 
@@ -935,7 +951,7 @@ void quadReplay(const std::vector<QuadRec>& r) {
                 o[0] = v[0]; o[1] = v[1]; o[2] = v[2]; o[3] = v[0]; o[4] = v[2]; o[5] = v[3]; }
             exGen = gRecGen; exPtr = r.data(); exN = r.size();
         }
-        flush(); gBatchTex = r[0].tex;
+        syncState(); flush(); gBatchTex = r[0].tex;
         double t0 = nowMs(); gPerf.verts += (long)ex.size();
 #ifdef __vita__
         static GLuint vbo = 0; if (!vbo) glGenBuffers(1, &vbo);
@@ -1068,15 +1084,16 @@ static int copyForSelfDraw(int h) {
     Tex* src = find(h); if (!src) return h;
     int w = src->w, hh = src->h;
     if (!gTmpSurf || gTmpW != w || gTmpH != hh) { { static int nr = 0; if (nr++ < 50) gfxLog("[gfx] copia propia: superficie temporal %dx%d (antes %dx%d)%c", w, hh, gTmpW, gTmpH, 10); } if (gTmpSurf) surfaceFree(gTmpSurf); gTmpSurf = surfaceCreate(w, hh); gTmpW = w; gTmpH = hh; if (gTmpSurf == -1) { gTmpSurf = 0; return h; } }
+    syncState();   // estado perezoso: el pedido ya aplicado, y la copia lo fija tambien como pedido (quad() sincroniza)
     int prog = gProg; GLenum bs = gBlendSrc, bd = gBlendDst; int be = gBlendEq; bool m[4] = {gMask[0], gMask[1], gMask[2], gMask[3]};
     shaderSet(-1);
     surfaceSetTarget(gTmpSurf);   // cambiar de destino cierra la escena de la superficie de origen
-    colorMaskAll(); gBlendEq = 0; gBlendSrc = GL_ONE; gBlendDst = GL_ZERO; applyBlend();
+    colorMaskAll(); gBlendEq = gWantEq = 0; gBlendSrc = gWantSrc = GL_ONE; gBlendDst = gWantDst = GL_ZERO; applyBlend(); gStateDirty = false;
     float xy[8] = {0, 0, (float)w, 0, (float)w, (float)hh, 0, (float)hh}, uv[8] = {0, 0, (float)w, 0, (float)w, (float)hh, 0, (float)hh};
     uint32_t c[4] = {0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF};
     quad(h, xy, uv, c, 1); flush();
     surfaceResetTarget();
-    gBlendEq = be; gBlendSrc = bs; gBlendDst = bd; applyBlend();
+    gBlendEq = gWantEq = be; gBlendSrc = gWantSrc = bs; gBlendDst = gWantDst = bd; applyBlend(); gStateDirty = false;
     glColorMask(m[0], m[1], m[2], m[3]);
     shaderSet(prog);
     return gTmpSurf;
