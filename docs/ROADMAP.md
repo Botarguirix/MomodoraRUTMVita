@@ -70,8 +70,11 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
   `stepPhysics`) y `stepGravity` (con `approach` en nativo), cada uno con su modo de comparación (`VS_PMTCOMP`, `VS_SGCOMP`: 0
   diferencias en >50 000 llamadas) y huellas idénticas en los tres bancos (combate, sin combate, `rmChurch14` con plataformas). PC
   en combate: lógica 0,68 → 0,53 ms. Vita con 36–40 enemigos en combate: lógica 8,2–9,9 → 7,3 ms y frames perdidos 18–41 % → 8–10 %;
-  el límite pasa a ser el dibujo. El modo `monkey` a veces saca a Kaho de la sala (ruido en las medidas). Pendiente: `stepPhysics`
-  entero (23 KB de x86), `oPlayer_Step_1` (1–3 ms por frame en la Vita, picos de 10 ms al atacar, sin un script dominante: es su propio
+  el límite pasa a ser el dibujo. El modo `monkey` a veces saca a Kaho de la sala (ruido en las medidas).
+  Después, `stepPhysics` entero en nativo (rampas, `with (oPlatform)`, entrada y salida del agua; `VS_SPHCOMP`: 0 diferencias en
+  80 000 llamadas; huellas idénticas en los tres bancos): 4–5 veces más barato en PC. Vita sin combate: lógica con 40 enemigos
+  5,6 → 4,6 ms, con 16 3,2 → 2,7 ms; en combate, con 20–28 enemigos 5,9–6,2 → 4,5–4,8 ms. Desensamblado legible con
+  `work/m4/dis_*.txt` (`tools/m4/macdis.py` + `tools/m4/yyclift.py`; la salida deriva del juego: solo en work/). Pendiente: `oPlayer_Step_1` (1–3 ms por frame en la Vita, picos de 10 ms al atacar, sin un script dominante: es su propio
   código), `oFxProjectile_Draw` (~0,11 ms cada uno). En la Vita, los cronómetros por script vuelven a tirar vita-elf-create: solo en PC.
 - `vita-agent fs upload` desde una ruta local ya subida antes devuelve 0 sin dejar el archivo: subir desde una copia nueva en `/tmp` y
   comprobar con `fs list` (lo hacen `work/m4/vita_cfg/medir_*.sh`).

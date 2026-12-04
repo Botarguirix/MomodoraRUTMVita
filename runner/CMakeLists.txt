@@ -74,7 +74,7 @@ if(VITA)
     # el runtime registra las funciones con constructores estaticos: no descartar objetos
     target_compile_options(vsvita PRIVATE -O3 -Wall -Wno-unused-function -fno-fast-math -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables)   # sin tablas de desenrollado: vita-elf-create (SDK 2026-08) se cae con mas de ~4958 entradas .ARM.exidx
     # modo pruebas sin golpes: playerHit/playerHurt pasan por yyc.cpp (__wrap_), que con el modo dios no hacen nada
-    target_link_options(vsvita PRIVATE -Wl,--wrap=F_beb00 -Wl,--wrap=F_bc6e3 -Wl,--wrap=F_ca757 -Wl,--wrap=F_1ea98f -Wl,--wrap=F_85928 -Wl,--wrap=F_11259 -Wl,--wrap=F_15014 -Wl,--wrap=F_13c27)
+    target_link_options(vsvita PRIVATE -Wl,--wrap=F_beb00 -Wl,--wrap=F_bc6e3 -Wl,--wrap=F_ca757 -Wl,--wrap=F_1ea98f -Wl,--wrap=F_85928 -Wl,--wrap=F_11259 -Wl,--wrap=F_15014 -Wl,--wrap=F_13c27 -Wl,--wrap=F_4b1c)
     target_link_libraries(vsvita PRIVATE momogml
         vitaGL vitashark SceShaccCgExt mathneon taihen_stub SceShaccCg_stub
         vorbisfile vorbis ogg z

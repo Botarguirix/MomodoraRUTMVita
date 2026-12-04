@@ -797,12 +797,13 @@ static const char* const kPfScrName[kPfScrN] = {"stepPhysics", "stepPhysicsPlaye
 #define SCRIPT_TIMED(a, k) extern "C" void __real_F_##a(CPU* c); extern "C" void __wrap_F_##a(CPU* c) {         if (!gYycPerf || gPfScrDepth[k]) { __real_F_##a(c); return; }         gPfScrDepth[k]++; double t0 = nowUs(); __real_F_##a(c); gPfScr[k] += nowUs() - t0; gPfScrN[k]++; gPfScrDepth[k]--; }
 // los dos a la vez: cronometro y atajo del juego (como SCRIPT_WRAP)
 #define SCRIPT_WRAP_T(a, k) static ScriptHook gHook_##a = nullptr; extern "C" void __real_F_##a(CPU* c);     static inline void callHook_##a(CPU* c) {         if (gHook_##a) { uint32_t sp = c->r[4], res = LD32(sp + 12), args = LD32(sp + 20); int argc = (int)LD32(sp + 16);             if (gHook_##a(hostOf(LD32(sp + 4)), hostOf(LD32(sp + 8)), res, argc, args)) { c->r[0] = res; c->r[4] += 4; return; } }         __real_F_##a(c); }     extern "C" void __wrap_F_##a(CPU* c) {         if (!gYycPerf || gPfScrDepth[k]) { callHook_##a(c); return; }         gPfScrDepth[k]++; double t0 = nowUs(); callHook_##a(c); gPfScr[k] += nowUs() - t0; gPfScrN[k]++; gPfScrDepth[k]--; }
-SCRIPT_TIMED(4b1c, 0) SCRIPT_TIMED(a4b5, 1) SCRIPT_TIMED(130e6, 2) SCRIPT_WRAP_T(13c27, 3) SCRIPT_TIMED(14ddb, 4) SCRIPT_TIMED(b0593, 5) SCRIPT_TIMED(40ae1, 6) SCRIPT_TIMED(1bb956, 7) SCRIPT_TIMED(406f4, 8) SCRIPT_TIMED(b2c30, 9) SCRIPT_TIMED(2b7c2, 10) SCRIPT_TIMED(2c13c, 11) SCRIPT_TIMED(260560, 12) SCRIPT_TIMED(b57f6, 13) SCRIPT_TIMED(1bce04, 14) SCRIPT_TIMED(412d0, 15) SCRIPT_TIMED(50cc3, 16) SCRIPT_TIMED(c1ad2, 17) SCRIPT_TIMED(39327, 18)
+SCRIPT_WRAP_T(4b1c, 0) SCRIPT_TIMED(a4b5, 1) SCRIPT_TIMED(130e6, 2) SCRIPT_WRAP_T(13c27, 3) SCRIPT_TIMED(14ddb, 4) SCRIPT_TIMED(b0593, 5) SCRIPT_TIMED(40ae1, 6) SCRIPT_TIMED(1bb956, 7) SCRIPT_TIMED(406f4, 8) SCRIPT_TIMED(b2c30, 9) SCRIPT_TIMED(2b7c2, 10) SCRIPT_TIMED(2c13c, 11) SCRIPT_TIMED(260560, 12) SCRIPT_TIMED(b57f6, 13) SCRIPT_TIMED(1bce04, 14) SCRIPT_TIMED(412d0, 15) SCRIPT_TIMED(50cc3, 16) SCRIPT_TIMED(c1ad2, 17) SCRIPT_TIMED(39327, 18)
 static void pfScrDump(double n) {
     std::string o; for (int k = 0; k < kPfScrN; k++) { if (!gPfScrN[k]) continue; char b[96]; std::snprintf(b, sizeof b, "%s x%.1f=%.3f ", kPfScrName[k], gPfScrN[k] / n, gPfScr[k] / n / 1000); o += b; gPfScr[k] = 0; gPfScrN[k] = 0; }
     logf("[yycperfil] scripts (inclusivo, ms/frame): %s%c", o.c_str(), 10); }
 #else
 SCRIPT_WRAP(13c27)
+SCRIPT_WRAP(4b1c)
 static void pfScrDump(double) {}
 #endif
 static std::unordered_map<std::string, int> gUserVarSlot;   // nombre de variable de usuario -> casilla
