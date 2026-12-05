@@ -1,6 +1,6 @@
 # Momodora: Reverie Under the Moonlight PSVITA — Roadmap (lo que falta)
 
-Actualizado: 2026-12-03 (ver «Estado y siguientes pasos (03-12-2026)»). Antes, 2026-11-30 (día 1: viabilidad; dos pruebas de traducción ✅ en la Vita; coste por frame medido: traducir todo daría ~14 fps;
+Actualizado: 2026-12-05 (jefes: ver «Jefes y gatos» en «Estado y siguientes pasos (03-12-2026, noche)»). Antes, 2026-12-03. Antes, 2026-11-30 (día 1: viabilidad; dos pruebas de traducción ✅ en la Vita; coste por frame medido: traducir todo daría ~14 fps;
 la build de Mac trae nombres; **ruta mixta (motor de Valdis + lógica traducida) probada en PC con éxito**; decisión pendiente del usuario)
 
 Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendiente · 🔶 avanzado, pero queda algo · ⚠️ estimación sin medir · ❌ descartado (ruta 1) · ➡️ sustituido por las fases F1–F6
@@ -104,8 +104,15 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
   crea instancias junto al jugador en el Boss Rush de prueba). `VS_HASHDUMP=frame` vuelca la huella de cada instancia. Vita:
   orbes 29 → 44–47 fps, frame de explosion 30–85 → ~22 ms, bombas con orbes 33–40 → 40–45 fps. TRUCOS > "Orbes de jefe"
   (Original / Agrupados, `mods.ini orbes=`): capas normales y brillos en dos tandas, lotes 85 → 20, orbes 46–51 fps; solo cambia
-  como se pisan dos orbes solapados. Falta para 60 estables: la muerte de Moka (~500 particulas, 24 fps durante 3 s), dibujo
-  10–12 ms (barreras 4,3, `oMain_Draw_77` ~3), Lubella y el caballero sin medir. (2) Gatos "manchados" en `rmChurch17`: `pal_swap` compara
+  como se pisan dos orbes solapados. Coste por instancia (05-12, huellas y capturas identicas en PC): seno/coseno del ultimo
+  angulo guardado por instancia y `fmod` solo fuera de [0, 360); los eventos de dibujo especiales buscan el evento por objeto y no
+  por instancia; `gfx::quad` calcula el alfa una vez y escribe los 6 vertices de golpe; `oFxDarkExplosion_Step` toca los campos
+  de la instancia directamente. El HUD dibujaba cada frame la superficie de la pantalla sobre si misma en su sitio (sin efecto):
+  ahora se omite (`VS_SINAUTOCOPIANULA` para comparar), y las integradas ya no crean un `std::string` por llamada. Vita: el bache
+  de la pelea con muchas instancias (tras "Ending at"; no es la muerte de Moka) 24–27 → 40 fps; estres de ~1000 explosiones
+  39 → 42–45; `oMain_Draw_77` 1,99 → 1,80 ms. Falta para 60 estables: el dibujo en calma ya es ~10,5 ms (barreras 4,3),
+  `oMain_Draw_77` 1,8 ms (traducido, ~3200 lineas: portarlo no compensa), `oPlayer_Step_1` 1,2 ms; Lubella y el caballero sin
+  medir. Ojo: el perfilador de dibujo (`save/profdibujo`) infla mucho el coste por instancia (~9 us de mas cada una). (2) Gatos "manchados" en `rmChurch17`: `pal_swap` compara
   con umbral 5e-8 y en la Vita se compilaba en `mediump`; con `highp` (solo ese shader) los gatos salen como en PC (visto en la
   Vita). El gato morado con manchas naranjas tambien sale en PC: es su paleta. (3) Caballero (`rmChurch14`): logica y dibujo
   ~15 ms cada uno con barreras + hojas `oFxLeaf`; sin reproducir aun en PC (el modo monkey no llega a pelear).

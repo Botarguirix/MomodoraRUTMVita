@@ -900,10 +900,28 @@ static int copyForSelfDraw(int h);
 bool gNoSelfCopy = false;   // diagnostico (save/sincopia): dibujar una superficie sobre si misma sin copia previa
 static std::vector<QuadRec>* gQuadRec = nullptr; static unsigned long gRecGen = 0; static bool gRecOnly = false;
 void quadRecord(std::vector<QuadRec>* r, bool soloGrabar) { gQuadRec = r; gRecOnly = r && soloGrabar; gRecGen++; }
+// Dibujar una superficie sobre si misma en su sitio (cada pixel sobre si mismo), sin tinte, alfa 1, sin shader y con mezcla normal
+// (c*a + c*(1-a) = c) o maxima: no cambia nada. El HUD de Momodora (oMain_Draw_77) lo hace cada frame con la superficie de la
+// pantalla; en la Vita costaba una copia completa y dos cambios de escena. VS_SINAUTOCOPIANULA: como antes.
+static bool selfDrawNoop(const float xy[8], const float uv[8], const uint32_t c[4], float alpha) {
+    static const bool off = std::getenv("VS_SINAUTOCOPIANULA") != nullptr;
+    if (off || gProg >= 0 || gHud.on || !(alpha >= 1.f)) return false;
+    if (!(gWantEq == 2 || (gWantEq == 0 && gWantSrc == GL_SRC_ALPHA && gWantDst == GL_ONE_MINUS_SRC_ALPHA))) return false;
+    for (int k = 0; k < 4; k++) if ((c[k] & 0xFFFFFF) != 0xFFFFFF) return false;
+    for (int k = 0; k < 8; k++) if (xy[k] != uv[k]) return false;
+    const double id[9] = {0, 0, (double)gTW, (double)gTH, 0, 0, (double)gTW, (double)gTH, 0};
+    if (!gCam.set || gTW != gTLW || gTH != gTLH) return false;
+    for (int k = 0; k < 9; k++) if (gCam.a[k] != id[k]) return false;
+    static int nl = 0; if (nl++ < 3) gfxLog("[gfx] dibujo de la superficie %d sobre si misma sin efecto: omitido%c", gTarget, 10);
+    return true;
+}
 void quad(int tex, const float xy0[8], const float uvPix[8], const uint32_t c[4], float alpha) {
     // Momodora: dibujar una superficie sobre si misma. En la GPU por baldosas de la Vita la superficie no se escribe en memoria
     // hasta cerrar la escena: leerla a mitad devolvia el frame anterior y el efecto se acumulaba (overlay saturado).
-    if (tex <= -1000 && tex == gTarget && !gNoSelfCopy) tex = copyForSelfDraw(tex);
+    if (tex <= -1000 && tex == gTarget && !gNoSelfCopy) {
+        if (selfDrawNoop(xy0, uvPix, c, alpha)) return;
+        tex = copyForSelfDraw(tex);
+    }
     int w, h; bool okRes = resolve(tex, w, h) != 0;
     static const bool dbgPx = std::getenv("VS_DEPURAR_PIXEL") != nullptr; static int nDbg = 0;
     if (dbgPx && gTarget && nDbg < 30) { nDbg++; gfxLog("[pixel] quad tex %d resuelta %d descarta %d destino %d xy %.1f,%.1f uv %.1f,%.1f alfa %.2f c %06x\n", tex, okRes, (int)gDiscard, gTarget, xy0[0], xy0[1], uvPix[0], uvPix[1], alpha, c[0]); }
@@ -913,11 +931,16 @@ void quad(int tex, const float xy0[8], const float uvPix[8], const uint32_t c[4]
     if (!gRecOnly) bindBatch(tex, 6);
     float iw = 1.f / w, ih = 1.f / h;
     Tex* st = tex <= -1000 ? find(tex) : nullptr; bool flip = st && st->fbo;
+    // alfa a byte una sola vez (como mk: lround de a*255 con a en [0,1]; x + 0.5 en double es exacto para x >= 0)
+    float a = std::max(0.f, std::min(1.f, alpha)); uint8_t ab = (uint8_t)(long)((double)(a * 255) + 0.5);
     Vtx v[4];
-    for (int k = 0; k < 4; k++) v[k] = mk(xy[k * 2], xy[k * 2 + 1], uvPix[k * 2] * iw, flip ? 1.f - uvPix[k * 2 + 1] * ih : uvPix[k * 2 + 1] * ih, c[k], alpha);
+    for (int k = 0; k < 4; k++) {
+        uint32_t ck = c[k]; float vv = uvPix[k * 2 + 1] * ih;
+        v[k] = Vtx{xy[k * 2], xy[k * 2 + 1], uvPix[k * 2] * iw, flip ? 1.f - vv : vv, (uint8_t)(ck & 255), (uint8_t)((ck >> 8) & 255), (uint8_t)((ck >> 16) & 255), ab};
+    }
     if (gRecOnly) { QuadRec& q = gQuadRec->emplace_back(); q.tex = tex; std::memcpy(q.v, v, sizeof q.v); return; }
-    gBatch.push_back(v[0]); gBatch.push_back(v[1]); gBatch.push_back(v[2]);
-    gBatch.push_back(v[0]); gBatch.push_back(v[2]); gBatch.push_back(v[3]);
+    size_t n0 = gBatch.size(); gBatch.resize(n0 + 6); Vtx* o = &gBatch[n0];
+    o[0] = v[0]; o[1] = v[1]; o[2] = v[2]; o[3] = v[0]; o[4] = v[2]; o[5] = v[3];
     if (gQuadRec) { QuadRec q; q.tex = tex; std::memcpy(q.v, v, sizeof q.v); gQuadRec->push_back(q); }
 }
 static_assert(sizeof(Vtx) * 4 == sizeof(QuadRec::v), "QuadRec");

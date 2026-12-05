@@ -347,12 +347,13 @@ static BuiltinFn findBuiltin(const std::string& n) {
     it = reg.find(a);
     return it != reg.end() ? it->second : nullptr;
 }
-static Value callBuiltin(const std::string& name, BuiltinFn f, Instance* self, Instance* other, std::vector<Value>& args) {
-    if (!f) { warn1("falta la funcion integrada " + name); return Value(); }
+// el nombre como const char*: los adaptadores YYGML_* pasaban un literal y se construia un std::string en cada llamada
+static Value callBuiltin(const char* name, BuiltinFn f, Instance* self, Instance* other, std::vector<Value>& args) {
+    if (!f) { warn1(std::string("falta la funcion integrada ") + name); return Value(); }
     Ctx cx{self, other ? other : self};
     if (gYycPerf) { double t0 = nowUs(); Value r = f(*G, cx, args.data(), (int)args.size()); double dt = nowUs() - t0; gPfBuiltin += dt; gPfBuiltinN++; auto& e = gPfFn[name]; e.first += dt; e.second++;
         static const double thrInt = getenv("YYC_INTEGRADA_US") ? atof(getenv("YYC_INTEGRADA_US")) : 5000;
-        if (dt > thrInt) logf("[yycperfil] integrada lenta: %s %.3f ms (frame %d)%c", name.c_str(), dt / 1000, G ? G->frame : -1, 10); return r; }
+        if (dt > thrInt) logf("[yycperfil] integrada lenta: %s %.3f ms (frame %d)%c", name, dt / 1000, G ? G->frame : -1, 10); return r; }
     { extern bool gGpuDbgIn; void gpuDbgCall(const std::string&, const Value*, int, bool); bool gpuDbgEarly();
       if (gGpuDbgIn || gpuDbgEarly()) { gpuDbgCall(name, args.data(), (int)args.size(), false); Value r = f(*G, cx, args.data(), (int)args.size()); gpuDbgCall(name, nullptr, 0, true); return r; } }
     return f(*G, cx, args.data(), (int)args.size());
@@ -554,13 +555,13 @@ IMPL(E__Z24YYGML_DeleteWithIteratorP13SWithIteratorPP12YYObjectBaseS3_) {
 static Value runScriptFn(int fn, Instance* self, Instance* other, const Value* args, int argc);
 // depuracion: YYC_LOGTODO=texto -> registra TODAS las integradas llamadas mientras haya en la pila una funcion traducida cuyo nombre
 // contenga ese texto (YYC_LOGN limita cuantas). Para reconstruir que hace una funcion caliente en su caso normal.
-static void logTodo(const std::string& name, const std::vector<Value>& av, const Value& r) {
+static void logTodo(const char* name, const std::vector<Value>& av, const Value& r) {
     static const char* q = getenv("YYC_LOGTODO"); if (!q) return;
     static long n = 0, lim = getenv("YYC_LOGN") ? atol(getenv("YYC_LOGN")) : 2000; if (n >= lim) return;
     bool in = false; for (int f : gFnStack) if (gFnPlain[f].find(q) != std::string::npos) { in = true; break; }
     if (!in) return;
     n++; std::string o; for (auto& v : av) o += "[" + v.toString() + "] ";
-    logf("[todo] %s(%s) -> [%s]%c", name.c_str(), o.c_str(), r.toString().c_str(), 10);
+    logf("[todo] %s(%s) -> [%s]%c", name, o.c_str(), r.toString().c_str(), 10);
 }
 // ---- Ruta rapida de integradas puras muy llamadas (pal_swap_set las llama ~200 veces por personaje y frame). Solo cuando los
 // argumentos numericos son reales (tipo 0): entonces toValue() da Value(r) y num() devuelve r, asi que estas expresiones son las mismas
@@ -642,7 +643,7 @@ static void legacy(CPU* c, bool script) {
         else warn1("script por indice no traducido: " + std::to_string(id));
     } else if (id >= 0 && id < (int)gLegacyName.size()) {
         if (gLegacyScript[id] >= 0) r = runScriptFn(gLegacyScript[id], self, other, av.data(), argc);
-        else { noteCall(gLegacyName[id].c_str()); gCtx.push_back({self, other}); r = callBuiltin(gLegacyName[id], gLegacyFn[id], self, other, av); gCtx.pop_back(); logTodo(gLegacyName[id], av, r);
+        else { noteCall(gLegacyName[id].c_str()); gCtx.push_back({self, other}); r = callBuiltin(gLegacyName[id].c_str(), gLegacyFn[id], self, other, av); gCtx.pop_back(); logTodo(gLegacyName[id].c_str(), av, r);
             static const char* lf = getenv("YYC_LOGFN"); static int nl = 0;
             static const char* lu = getenv("YYC_LOGUNDEF");
             if (lf && (gLegacyName[id] == lf || (strchr(lf, ',') && strstr((std::string(",") + lf + ",").c_str(), ("," + gLegacyName[id] + ",").c_str()))) && (!lu || r.isUndef()) && nl++ < (getenv("YYC_LOGN") ? atoi(getenv("YYC_LOGN")) : 40)) { std::string o; for (auto& v : av) o += "[" + v.toString() + "] "; std::string ch; for (int f : gFnStack) ch += " > " + gFnPlain[f]; logf("[logfn] %s(%s) -> [%s] en%s", gLegacyName[id].c_str(), o.c_str(), r.toString().c_str(), ch.c_str()); logf("%c", 10); } }

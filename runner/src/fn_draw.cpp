@@ -737,7 +737,18 @@ void Game::draw() {
     gfx::setBlend(0); blendMode = 0;
     auto fireAll = [&](uint32_t sub) {   // evento de dibujo especial en todas las instancias visibles, por profundidad
         static std::vector<Instance*> v; v.clear();
-        for (auto& p : insts) if (p->alive && p->active && p->visible && findEvent(p->obj, EV_DRAW, sub).code >= 0) v.push_back(p.get());
+        // que objetos tienen el evento (la tabla de eventos no cambia tras cargar): una consulta por objeto y no por instancia
+        // en cada frame. Con ~1000 particulas en pantalla (muerte de Moka) eran 7000 busquedas por frame
+        struct Tab { std::vector<uint8_t> tiene; bool alguno = false; };
+        static std::unordered_map<uint32_t, Tab> tabs;
+        Tab& t = tabs[sub];
+        if (t.tiene.size() != evList.size()) {
+            t.tiene.assign(evList.size(), 0); t.alguno = false;
+            for (size_t o = 0; o < evList.size(); o++) if (findEvent((int)o, EV_DRAW, sub).code >= 0) { t.tiene[o] = 1; t.alguno = true; }
+        }
+        if (!t.alguno) return;
+        const uint8_t* tiene = t.tiene.data(); const size_t no = t.tiene.size();
+        for (auto& p : insts) if ((size_t)p->obj < no && tiene[p->obj] && p->alive && p->active && p->visible) v.push_back(p.get());
         std::stable_sort(v.begin(), v.end(), [](Instance* a, Instance* b) { return a->depth > b->depth; });
         for (Instance* i : v) if (i->alive) fireEvent(i, EV_DRAW, sub);
     };

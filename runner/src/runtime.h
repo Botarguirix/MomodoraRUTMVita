@@ -56,9 +56,13 @@ struct Instance {
     // Copiado de CInstance del ejecutable de Mac (GMS 1.4): todo en float, cosf/sinf/atan2f, y cada resultado se redondea a entero
     // si esta a menos de 1e-4 de el (lrint). SetSpeed/SetHspeed/SetVspeed no hacen nada si el valor no cambia.
     static float snapI(float r) { float k = (float)std::lrint((double)r); return std::fabs(r - k) < 9.99999975e-05f ? k : r; }
+    // coseno y seno del ultimo angulo (las particulas de los jefes llaman a motion_set cada frame con la misma direccion; en la
+    // Vita cada cosf/sinf cuesta ~1 us). El resultado es el mismo
+    float trR = NAN, trC = 1, trS = 0;
     void setSpeedDir() { // speed/direction -> h/v (parte comun de SetDirection y SetSpeed)
         float r = direction * 0.017453292f, sp = speed;
-        hspeed = snapI(std::cos(r) * sp); vspeed = snapI(-(sp * std::sin(r)));
+        if (!(r == trR)) { trR = r; trC = std::cos(r); trS = std::sin(r); }
+        hspeed = snapI(trC * sp); vspeed = snapI(-(sp * trS));
     }
     void setHV() { // h/v -> speed/direction (Compute_Speed1)
         float h = hspeed, v = vspeed, d;
@@ -72,7 +76,7 @@ struct Instance {
     void setDirection(float d) {   // SetDirection
         if (0 > d) do d += 360.0f; while (d < 0);
         if (d > 360.0f) do d += -360.0f; while (d > 360.0f);
-        direction = (float)std::fmod((double)d, 360.0); setSpeedDir();
+        direction = d < 360.0f ? d : (float)std::fmod((double)d, 360.0); setSpeedDir();   // aqui d >= 0; fmod(d, 360) = d en [0, 360)
     }
     void setSpeed(float s) { if (speed == s) return; speed = s; setSpeedDir(); }
     void setHspeed(float h) { if (hspeed == h) return; hspeed = h; setHV(); }
