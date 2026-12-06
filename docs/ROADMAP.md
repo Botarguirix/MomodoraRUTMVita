@@ -21,7 +21,7 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
 - **Escaleras de Karst City (`rmCity02`)** ✅ en PC: la colisión precisa (`PtXf::test`) dejaba fuera la última columna y la última fila
   de cada máscara (`px > r` con centros de píxel): la esquina de cada escalón no chocaba, Kaho subía un frame tarde y en la unión de dos
   tramos se quedaba clavada o caía. Con la partida del usuario, el original (Linux, M4) y el runner suben igual (519 frames idénticos y la
-  misma salida a `rmCity01`). Regresión M4 de `rmForest01`: x/y/hsp/vsp idénticos. Falta que el usuario lo pruebe en la Vita.
+  misma salida a `rmCity01`). Regresión M4 de `rmForest01`: x/y/hsp/vsp idénticos. ✅ Probado por el usuario en la Vita (06-12).
 - **Edea («jefe ciempiés», `rmForest17`)** ✅ en PC: no era colisión. Edea es el único objeto del juego que usa *paths* de GameMaker y el
   runner no los tenía (`path_start` vacío, el chunk PATH sin leer): se quedaba en su sitio y solo atacaba. Ahora: `vsdata/paths.bin`
   (`convert_vsd.cpp` o `tools/mixta/exportar_paths.py`; lo sube `subir_datos.sh`), variables `path_*`, `path_start`/`path_end` y el
@@ -36,7 +36,7 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
   del original. Queda distinto del original: el original redondea punto e instancia con `lrint`, rota con el signo contrario, y su
   `collision_line` recorta el segmento a la caja y recorre la máscara (`PreciseCollisionLine`) en vez de muestrear puntos. En Momodora
   `collision_line` solo lo usan las prensas y un esqueleto, y `collision_point` nadie; las paredes de Kaho van por `place_meeting`.
-- **Paredes atravesables:** falta que el usuario diga en qué salas (pueden ser la misma causa que las escaleras).
+- **Paredes atravesables:** ✅ ya no se atraviesa nada (usuario en la Vita, 06-12); era la misma causa que las escaleras.
 - **TRUCOS:** la fuente original del juego es la mejor; se deja así y al final del proyecto se quita la opción de fuente.
 - **Calidad gráfica (opción `gfx` del juego, variable global 76):** la leen `oMain_Draw_77` (shaders de color por zona y el reflejo del
   agua, que copia `application_surface`) y varias partículas. Medido en la Vita (recorrido de 900 frames, mismo VPK, solo cambia
@@ -112,7 +112,11 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
   de la pelea con muchas instancias (tras "Ending at"; no es la muerte de Moka) 24–27 → 40 fps; estres de ~1000 explosiones
   39 → 42–45; `oMain_Draw_77` 1,99 → 1,80 ms. Falta para 60 estables: el dibujo en calma ya es ~10,5 ms (barreras 4,3),
   `oMain_Draw_77` 1,8 ms (traducido, ~3200 lineas: portarlo no compensa), `oPlayer_Step_1` 1,2 ms; Lubella pierde
-  14,6 % de frames y el caballero 2,0 %. Grabar las barreras (~3,0 ms) no baja leyendo la casilla una vez por particula (06-12). Ojo: el perfilador de dibujo (`save/profdibujo`) infla mucho el coste por instancia (~9 us de mas cada una). (2) Gatos "manchados" en `rmChurch17`: `pal_swap` compara
+  14,6 % de frames y el caballero 2,0 %. Grabar las barreras (~3,0 ms) no baja leyendo la casilla una vez por particula (06-12).
+  **Recorte por camara (06-12):** 2 de cada 3 particulas de las barreras caian fuera de la pantalla; ya no se graban
+  (`gfx::cameraRect`, `VS_SINRECORTEFOG` para comparar; huellas y capturas identicas en PC). Vita: Lubella (444 MHz) barreras
+  2,6 → 1,1 ms y frames perdidos 14,6 → 2,4 %; Moka (casi toda a 500 MHz) 4,9 → 2,1 ms y 34,9 → 15,7 %. Quedan tirones
+  de logica de 40-50 ms con Moka, sin diagnosticar. Ojo: el perfilador de dibujo (`save/profdibujo`) infla mucho el coste por instancia (~9 us de mas cada una). (2) Gatos "manchados" en `rmChurch17`: `pal_swap` compara
   con umbral 5e-8 y en la Vita se compilaba en `mediump`; con `highp` (solo ese shader) los gatos salen como en PC (visto en la
   Vita). El gato morado con manchas naranjas tambien sale en PC: es su paleta. (3) Caballero (`rmChurch14`): logica y dibujo
   ~15 ms cada uno con barreras + hojas `oFxLeaf`; sin reproducir aun en PC (el modo monkey no llega a pelear).

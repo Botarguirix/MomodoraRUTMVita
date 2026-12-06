@@ -720,6 +720,11 @@ void clear(uint32_t c) {
     glClear(GL_COLOR_BUFFER_BIT);
 }
 
+bool cameraRect(double r[4]) {
+    const double* a = gCam.a;
+    if (!gCam.set || a[8] != 0 || !(a[2] > 0) || !(a[3] > 0)) return false;
+    r[0] = a[0]; r[1] = a[1]; r[2] = a[0] + a[2]; r[3] = a[1] + a[3]; return true;
+}
 void setCamera(double vx, double vy, double vw, double vh, double px, double py, double pw, double ph, double angle) {
     flush();
     gCam.set = true; double aa[9] = {vx, vy, vw, vh, px, py, pw, ph, angle}; std::memcpy(gCam.a, aa, sizeof aa);
