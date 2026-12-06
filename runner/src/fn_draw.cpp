@@ -340,7 +340,8 @@ void Game::drawText(double x, double y, const std::string& s0, double xs, double
     double totalH = lh * lines.size();
     double maxW = 0; for (auto& l : lines) maxW = std::max(maxW, textLineWidth(f, l, 0, l.size()));
     double yoff = drawValign == 1 ? -totalH / 2 : drawValign == 2 ? -totalH : 0;
-    double a = ang * M_PI / 180.0, ca = std::cos(a), sa = std::sin(a);
+    double ca = 1, sa = 0;   // angulo 0 (lo normal): cos/sin exactos sin libm
+    if (ang != 0) { double a = ang * M_PI / 180.0; ca = std::cos(a); sa = std::sin(a); }
     // HUD encogido: el texto entero va hacia el ancla que corresponde al CENTRO del bloque (no a su origen): asi un texto
     // centrado sobre un cartel elige la misma esquina que el cartel y no se separan (24-11)
     {
@@ -393,6 +394,7 @@ void Game::drawText(double x, double y, const std::string& s0, double xs, double
         gfx::quad(fr.tex, xy, uv, cc, (float)alpha);
     };
     std::vector<uint32_t> cps;
+    const bool unColor = c1 == c2 && c2 == c3 && c3 == c4;
     for (size_t li = 0; li < lines.size(); li++) {
         const std::string& l = lines[li];
         double lw = textLineWidth(f, l, 0, l.size());
@@ -405,8 +407,12 @@ void Game::drawText(double x, double y, const std::string& s0, double xs, double
             double tx0 = maxW > 0 ? (cx - (drawHalign == 1 ? -maxW / 2 : drawHalign == 2 ? -maxW : 0)) / maxW : 0;
             double tx1 = maxW > 0 ? tx0 + (adv - f.sep) / maxW : 0;
             double ty0 = totalH > 0 ? (cy - yoff) / totalH : 0, ty1 = totalH > 0 ? (cy - yoff + lh) / totalH : 1;
-            uint32_t top0 = lerpc(c1, c2, tx0), top1 = lerpc(c1, c2, tx1), bot0 = lerpc(c4, c3, tx0), bot1 = lerpc(c4, c3, tx1);
-            uint32_t cc[4] = {lerpc(top0, bot0, ty0), lerpc(top1, bot1, ty0), lerpc(top1, bot1, ty1), lerpc(top0, bot0, ty1)};
+            uint32_t cc[4];
+            if (unColor) { cc[0] = cc[1] = cc[2] = cc[3] = c1 & 0xFFFFFF; }   // mezclar un color consigo mismo da ese color (el error de v*(1-t)+v*t es << 0,5)
+            else {
+                uint32_t top0 = lerpc(c1, c2, tx0), top1 = lerpc(c1, c2, tx1), bot0 = lerpc(c4, c3, tx0), bot1 = lerpc(c4, c3, tx1);
+                cc[0] = lerpc(top0, bot0, ty0); cc[1] = lerpc(top1, bot1, ty0); cc[2] = lerpc(top1, bot1, ty1); cc[3] = lerpc(top0, bot0, ty1);
+            }
             double L = f.lineH;
             if (isIcon(cp)) {   // iconos de botones de la Vita, dibujados por el runner (sin arte del juego)
                 double iw = adv - f.sep, mx = cx + iw / 2, my = cy + L * 0.5, r = L * 0.42;

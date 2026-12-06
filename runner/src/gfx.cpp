@@ -949,10 +949,14 @@ bool quadsRecord(int tex, const float* xy, int n, const float uvPix[8], uint32_t
     int w, h; if (!resolve(tex, w, h)) return true;   // como quad(): nada
     if (gDiscard) return true;
     float iw = 1.f / w, ih = 1.f / h;
+    // como mk(): alfa a byte una vez (lround de a*255 con a en [0,1]; x + 0.5 en double es exacto para x >= 0)
+    float a = std::max(0.f, std::min(1.f, alpha)); uint8_t ab = (uint8_t)(long)((double)(a * 255) + 0.5);
+    uint8_t cr = (uint8_t)(c & 255), cg = (uint8_t)((c >> 8) & 255), cb = (uint8_t)((c >> 16) & 255);
     Vtx t[4];
-    for (int k = 0; k < 4; k++) t[k] = mk(0, 0, uvPix[k * 2] * iw, uvPix[k * 2 + 1] * ih, c, alpha);
+    for (int k = 0; k < 4; k++) t[k] = Vtx{0, 0, uvPix[k * 2] * iw, uvPix[k * 2 + 1] * ih, cr, cg, cb, ab};
+    size_t n0 = gQuadRec->size(); gQuadRec->resize(n0 + n);   // los n de golpe
     for (int q = 0; q < n; q++) {
-        QuadRec& r = gQuadRec->emplace_back(); r.tex = tex; Vtx* v = (Vtx*)r.v;
+        QuadRec& r = (*gQuadRec)[n0 + q]; r.tex = tex; Vtx* v = (Vtx*)r.v;
         for (int k = 0; k < 4; k++) { v[k] = t[k]; v[k].x = xy[q * 8 + k * 2]; v[k].y = xy[q * 8 + k * 2 + 1]; }
     }
     return true;

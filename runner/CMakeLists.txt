@@ -82,7 +82,18 @@ if(VITA)
         SceCtrl_stub SceTouch_stub ScePvf_stub SceAudio_stub ScePower_stub SceRtc_stub SceLibKernel_stub SceIofilemgr_stub
         pthread m c)
     vita_create_self(eboot.bin vsvita UNSAFE)
-    vita_create_vpk(vsvita.vpk ${VITA_TITLEID} eboot.bin VERSION ${VITA_VERSION} NAME ${VITA_APP_NAME})
+    # Icono y LiveArea: con arte del juego (tools/make_livearea_personal.py, carpeta ignorada por git) si existe; si no, sin LiveArea
+    set(SCE_ART ${CMAKE_SOURCE_DIR}/vita/sce_sys_personal)
+    if(EXISTS ${SCE_ART}/icon0.png)
+        vita_create_vpk(vsvita.vpk ${VITA_TITLEID} eboot.bin VERSION ${VITA_VERSION} NAME ${VITA_APP_NAME}
+            FILE ${SCE_ART}/icon0.png sce_sys/icon0.png
+            FILE ${SCE_ART}/pic0.png sce_sys/pic0.png
+            FILE ${SCE_ART}/livearea/contents/bg.png sce_sys/livearea/contents/bg.png
+            FILE ${SCE_ART}/livearea/contents/startup.png sce_sys/livearea/contents/startup.png
+            FILE ${CMAKE_SOURCE_DIR}/vita/sce_sys/livearea/contents/template.xml sce_sys/livearea/contents/template.xml)
+    else()
+        vita_create_vpk(vsvita.vpk ${VITA_TITLEID} eboot.bin VERSION ${VITA_VERSION} NAME ${VITA_APP_NAME})
+    endif()
 elseif(NOT VS_TOOLS_ONLY)
     find_package(SDL2 REQUIRED)
     find_package(OpenGL REQUIRED)

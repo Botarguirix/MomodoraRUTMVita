@@ -1,6 +1,6 @@
 # Momodora: Reverie Under the Moonlight PSVITA — Roadmap (lo que falta)
 
-Actualizado: 2026-12-05 (jefes: ver «Jefes y gatos» en «Estado y siguientes pasos (03-12-2026, noche)»). Antes, 2026-12-03. Antes, 2026-11-30 (día 1: viabilidad; dos pruebas de traducción ✅ en la Vita; coste por frame medido: traducir todo daría ~14 fps;
+Actualizado: 2026-12-06 (jefes: ver «Jefes y gatos» en «Estado y siguientes pasos (03-12-2026, noche)»). Antes, 2026-12-03. Antes, 2026-11-30 (día 1: viabilidad; dos pruebas de traducción ✅ en la Vita; coste por frame medido: traducir todo daría ~14 fps;
 la build de Mac trae nombres; **ruta mixta (motor de Valdis + lógica traducida) probada en PC con éxito**; decisión pendiente del usuario)
 
 Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendiente · 🔶 avanzado, pero queda algo · ⚠️ estimación sin medir · ❌ descartado (ruta 1) · ➡️ sustituido por las fases F1–F6
@@ -111,8 +111,8 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
   ahora se omite (`VS_SINAUTOCOPIANULA` para comparar), y las integradas ya no crean un `std::string` por llamada. Vita: el bache
   de la pelea con muchas instancias (tras "Ending at"; no es la muerte de Moka) 24–27 → 40 fps; estres de ~1000 explosiones
   39 → 42–45; `oMain_Draw_77` 1,99 → 1,80 ms. Falta para 60 estables: el dibujo en calma ya es ~10,5 ms (barreras 4,3),
-  `oMain_Draw_77` 1,8 ms (traducido, ~3200 lineas: portarlo no compensa), `oPlayer_Step_1` 1,2 ms; Lubella y el caballero sin
-  medir. Ojo: el perfilador de dibujo (`save/profdibujo`) infla mucho el coste por instancia (~9 us de mas cada una). (2) Gatos "manchados" en `rmChurch17`: `pal_swap` compara
+  `oMain_Draw_77` 1,8 ms (traducido, ~3200 lineas: portarlo no compensa), `oPlayer_Step_1` 1,2 ms; Lubella pierde
+  14,6 % de frames y el caballero 2,0 %. Grabar las barreras (~3,0 ms) no baja leyendo la casilla una vez por particula (06-12). Ojo: el perfilador de dibujo (`save/profdibujo`) infla mucho el coste por instancia (~9 us de mas cada una). (2) Gatos "manchados" en `rmChurch17`: `pal_swap` compara
   con umbral 5e-8 y en la Vita se compilaba en `mediump`; con `highp` (solo ese shader) los gatos salen como en PC (visto en la
   Vita). El gato morado con manchas naranjas tambien sale en PC: es su paleta. (3) Caballero (`rmChurch14`): logica y dibujo
   ~15 ms cada uno con barreras + hojas `oFxLeaf`; sin reproducir aun en PC (el modo monkey no llega a pelear).
@@ -189,7 +189,7 @@ las salas a 60 pasos/s; `rmForest15` 55), menú TRUCOS/recorrido/modo dios ✅, 
 | **F3 Rendimiento resto de zonas** | Medir las zonas fuera del bosque; `rmForest15` 55 → 60 (`oPlayer/oMonkey_Draw` por `pal_swap_set`, `oMonkey_Step`, `oMain_Draw_77`), atajo de `oCentipedeLimb_Step` | `[recorrido]` a 60 pasos/s sin frames perdidos |
 | **F4 Fidelidad M4 ampliada** | Huella frente al original en salas con enemigos, jefes, guardar/cargar; mismo generador aleatorio | Huellas idénticas |
 | **F5 Jugable de principio a fin** | Suspender/reanudar, respaldo de partidas, opciones de escalado, sesión larga (memoria) | Partida a mano del usuario (7.x) |
-| **F6 Entrega personal** | LiveArea, VPK final, licencias | VPK instalado y respaldado |
+| **F6 Entrega personal** | ✅ LiveArea con imágenes del usuario (06-12, vista en la Vita; `tools/make_livearea_personal.py`; solo cambia en instalación limpia). Quedan quitar TRUCOS, licencias y VPK final | VPK instalado y respaldado |
 
 Del usuario: jugar y reportar en lista; overclock con PSVshell si se quiere medir a 500 MHz.
 
