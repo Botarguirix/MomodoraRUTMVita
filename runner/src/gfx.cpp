@@ -590,6 +590,15 @@ void preload(int tex) {
     else if (gSyncDraw) loadPage(tex, t);   // sin hilo: solo al cambiar de sala (como antes), nunca en mitad del juego
 }
 
+// Juego con pocas paginas (Momodora: 10, 20 MB): se piden todas al hilo cargador y se quedan. Leer una en mitad de una
+// pelea paraba el dibujo 30-100 ms en la Vita (loadNow: se dibujaba en una superficie). Si no caben de sobra, no hace nada.
+void preloadAll() {
+    size_t total = 0;
+    for (auto& t : gPages) total += (size_t)t.w * t.h;
+    if (total > gBudget / 2) return;
+    for (size_t k = 0; k < gPages.size(); k++) if (gPages[k].w > 0) preload((int)k);
+}
+
 void roomStart() { gSyncDraw = true; }
 
 // diagnostico: descarga una pagina (se volvera a cargar al dibujarla)

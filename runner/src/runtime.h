@@ -51,7 +51,7 @@ struct Instance {
     mutable BBoxCache bbc;
     uint64_t createSerial = 0;
     uint32_t yy = 0;                  // Momodora: bloque CInstance en la memoria del invitado (yyc.cpp)
-    std::vector<uint32_t> yyslots;    // Momodora: casilla de variable -> RValue del invitado
+    std::vector<uint32_t> yyslots;    // Momodora: RValue del invitado de cada variable, en el orden compacto de su objeto (YyLayout, yyc.cpp)
     Instance() { for (double& a : alarm) a = -1; }
     // Copiado de CInstance del ejecutable de Mac (GMS 1.4): todo en float, cosf/sinf/atan2f, y cada resultado se redondea a entero
     // si esta a menos de 1e-4 de el (lrint). SetSpeed/SetHspeed/SetVspeed no hacen nada si el valor no cambia.
@@ -231,6 +231,7 @@ public:
     IntMap<Instance*> byId;
     // instancias vivas por objeto (incluye hijos), reconstruido cuando cambia el conjunto de instancias
     mutable std::vector<std::vector<Instance*>> byObj; mutable bool byObjDirty = true;
+    mutable std::vector<Instance*> byObjNew;   // altas desde la ultima consulta: se anaden al final (mismo orden que insts) sin rehacer las listas
     const std::vector<Instance*>& instancesOf(int obj) const;
     int nextId = 100000; uint64_t serial = 0;
     Instance* createInstance(double x, double y, int obj, bool runCreate = true, int forceId = -1);

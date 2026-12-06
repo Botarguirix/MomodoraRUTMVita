@@ -601,7 +601,7 @@ Instance* Game::createInstance(double x, double y, int obj, bool runCreate, int 
     i->createSerial = ++serial;
     byId[i->id] = i;
     insts.push_back(std::move(p));
-    byObjDirty = true;
+    if (!byObjDirty) byObjNew.push_back(i);
     if (yycOn()) yycAttach(*this, i);
     if (runCreate) fireEvent(i, EV_CREATE, 0);
     return i;
@@ -625,15 +625,17 @@ void Game::purgeDead() {
 
 long gByObjRebuilds = 0;   // pruebas (VS_PMSTAT)
 const std::vector<Instance*>& Game::instancesOf(int obj) const {
+    auto alta = [&](Instance* p) {
+        if (!p->alive || !p->active) return;   // las desactivadas no se ven (colisiones, with, instance_exists)
+        for (int cur = p->obj, guard = 0; cur >= 0 && guard < 64; cur = d.objects[cur].parent, guard++) byObj[cur].push_back(p);
+    };
     if (byObjDirty) { gByObjRebuilds++;
         byObj.resize(d.objects.size());
         for (auto& v : byObj) v.clear();
-        for (auto& p : insts) {
-            if (!p || !p->alive || !p->active) continue;   // las desactivadas no se ven (colisiones, with, instance_exists)
-            for (int cur = p->obj, guard = 0; cur >= 0 && guard < 64; cur = d.objects[cur].parent, guard++) byObj[cur].push_back(p.get());
-        }
+        for (auto& p : insts) if (p) alta(p.get());
         byObjDirty = false;
-    }
+    } else for (Instance* p : byObjNew) alta(p);
+    byObjNew.clear();
     return byObj[obj];
 }
 
@@ -1196,6 +1198,7 @@ void Game::preloadRoomPages() {
         if (p->sprite != d.objects[p->obj].sprite) for (int tx : spritePagesOf(*this, p->sprite)) page(tx);
         for (int tx : objectPagesOf(*this, p->obj)) page(tx);
     }
+    gfx::preloadAll();   // detras de las de la sala
 }
 
 void Game::updateViewsFollow() {
@@ -1341,9 +1344,10 @@ void Game::step() {
                               profCode.assign(d.codes.size(), 0); profCodeN.assign(d.codes.size(), 0); }
         profFrames++;
     }
-    double pt = prof ? profNow() : 0;
-    auto phase = [&](int k) { if (prof) { double t = profNow(); profPhase[k] += t - pt; pt = t; } };
+    double pt = profNow(), tirFase[11] = {}; const double tir0 = pt;
+    auto phase = [&](int k) { double t = profNow(); tirFase[k] += (t - pt) / 1000; if (prof) profPhase[k] += t - pt; pt = t; };
     std::vector<Instance*> list = orderedAlive();
+    const size_t tirN = list.size(); const int tirSala = room; const int tirId = nextId;
     stepAborted = false;
     // Objeto de cada instancia, contiguo: las fases saltan las instancias cuyo objeto no tiene el evento sin leer la instancia
     // (en la Vita, con cientos de adornos, cada pasada por la memoria de todas costaba ~0,2 ms). obj no cambia tras crearse
@@ -1512,6 +1516,18 @@ void Game::step() {
     phase(9);
 finPaso:
 #undef CORTE
+    // [tiron]: un paso de logica muy largo fuera de los cambios de sala, con sus fases y lo que se creo (VS_TIRON: umbral en ms)
+    static const double tirMax = [] { const char* q = std::getenv("VS_TIRON"); return q ? std::atof(q) : 25.0; }();
+    static int tirLog = 0;
+    const double tirMs = (pt - tir0) / 1000;
+    if (tirMs > tirMax && pendingRoom < 0 && tirLog < 60) {
+        tirLog++; std::string f, o; char b[96]; std::map<int, int> nuevos; int muertas = 0;
+        for (int k = 0; k < 10; k++) if (tirFase[k] > tirMax * 0.04) { std::snprintf(b, sizeof b, " %s %.1f", kPhase[k], tirFase[k]); f += b; }
+        for (Instance* i : list) if (!i->alive) muertas++;
+        for (Instance* i : orderedAlive()) if (i->id >= tirId) nuevos[i->obj]++;
+        for (auto& [ob, n] : nuevos) { std::snprintf(b, sizeof b, " %s x%d", d.objects[ob].name.c_str(), n); if (o.size() < 400) o += b; }
+        logf("[tiron] frame %d %s: logica %.1f ms |%s | instancias %d, destruidas %d, creadas%s%c", frame, d.rooms[tirSala].name.c_str(), tirMs, f.c_str(), (int)tirN, muertas, o.empty() ? " 0" : o.c_str(), 10);
+    }
     purgeDead();
 
     if (restartRequested) { restartRequested = false; pendingRoom = -1; restartGame(); }

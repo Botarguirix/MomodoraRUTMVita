@@ -213,6 +213,16 @@ static uint32_t arrGet(uint32_t v, int idx) {
 #define MAGIC_BAD 0x01fe0010u
 static uint32_t gVtable, gGlobalBlk;
 static std::vector<uint32_t> gGlobalSlots, gOrphanSlots;
+// Variables de instancia compactas: las casillas llegan a ~850 y una particula usa 4, asi que una tabla por casilla eran 1-3 KB
+// por instancia (crear 960 explosiones en un frame: 45 ms en la Vita). Cada objeto numera las casillas que usan sus instancias.
+struct YyLayout { std::vector<uint16_t> pos; uint32_t n = 0; };   // casilla -> posicion + 1 (0 = sin usar)
+static std::vector<YyLayout> gYyLay;
+static inline YyLayout& layOf(const Instance* i) { size_t o = (size_t)(i->obj + 1); if (o >= gYyLay.size()) gYyLay.resize(o + 256); return gYyLay[o]; }
+static inline uint32_t slotPeek(const Instance* i, uint32_t slot) {   // 0 si la instancia no tiene esa variable
+    const YyLayout& L = layOf(i); uint32_t p = slot < L.pos.size() ? L.pos[slot] : 0;
+    return p && p <= i->yyslots.size() ? i->yyslots[p - 1] : 0;
+}
+static inline size_t slotEnd(const Instance* i) { return layOf(i).pos.size(); }
 static uint32_t guestOf(Instance* i) {
     if (!i) return 0;
     if (!i->yy) yycAttach(*G, i);
@@ -244,9 +254,19 @@ void yycDetach(Game&, Instance* i) {
 }
 static uint32_t varRef(uint32_t obj, uint32_t slot) {
     std::vector<uint32_t>* v;
-    if (obj == gGlobalBlk) v = &gGlobalSlots;
-    else { Instance* i = hostOf(obj); if (i) v = &i->yyslots; else { warn1("variable de una instancia inexistente"); v = &gOrphanSlots; } }
     if (slot > 65535) { warn1("casilla de variable fuera de rango"); slot = 0; }
+    if (obj == gGlobalBlk) v = &gGlobalSlots;
+    else if (Instance* i = hostOf(obj)) {
+        YyLayout& L = layOf(i);
+        if (slot >= L.pos.size()) L.pos.resize(slot + 64, 0);
+        uint32_t p = L.pos[slot];
+        if (!p) p = L.pos[slot] = (uint16_t)++L.n;
+        auto& s = i->yyslots;
+        if (p > s.size()) { s.reserve(L.n); s.resize(L.n, 0); }
+        uint32_t& a = s[p - 1];
+        if (!a) { uint32_t q = galloc(16); ST32(q + 12, K_UNDEF); a = q; }
+        return a;
+    } else { warn1("variable de una instancia inexistente"); v = &gOrphanSlots; }
     if (slot >= v->size()) v->resize(slot + 64, 0);
     uint32_t a = (*v)[slot];
     if (!a) { a = galloc(16); ST32(a + 12, K_UNDEF); (*v)[slot] = a; }
@@ -856,7 +876,7 @@ Value yycCall(Game&, int fn, Ctx& ctx, Value* args, int argc) {
         if (fn == hf && ctx.self) { Instance* i = ctx.self;
             logf("[huella] %ld x %.9g y %.9g spr %d img %.9g hsp %.9g vsp %.9g sala %d id %d f %ld\n", hn++, i->x, i->y, i->sprite, i->image_index, i->hspeed, i->vspeed, G->room, i->id, nMain);
             std::string o = "[vars] " + std::to_string(hn - 1);   // variables de usuario (casilla=valor), como el volcado del original
-            for (size_t k = 0; k < i->yyslots.size(); k++) { uint32_t a = i->yyslots[k]; if (!a) continue;
+            for (size_t k = 0; k < slotEnd(i); k++) { uint32_t a = slotPeek(i, (uint32_t)k); if (!a) continue;
                 uint32_t kd = LD32(a + 12) & 0xffffff; char b[96];
                 if (kd == 0) snprintf(b, sizeof b, " %zu=%.17g", k, QD(LD64(a)));
                 else if (kd == 7 || kd == 13) snprintf(b, sizeof b, " %zu=%d", k, (int)LD32(a));
@@ -1058,14 +1078,14 @@ void yycDumpState(int frame) {   // depuracion: VS_DUMPYY=frame -> estado de cad
     for (auto& p : G->insts) { if (!p->alive) continue; Instance* i = p.get();
         std::string o = "[dumpyy] " + std::to_string(frame) + " " + G->d.objects[i->obj].name + " id " + std::to_string(i->id);
         char b[256]; snprintf(b, sizeof b, " x %.9g y %.9g xs %.9g ys %.9g ang %.9g a %.9g mask %d spr %d img %.9g", i->x, i->y, i->xscale, i->yscale, i->angle, i->alpha, i->mask, i->sprite, i->image_index); o += b;
-        for (size_t k = 0; k < i->yyslots.size(); k++) { uint32_t a = i->yyslots[k]; if (!a) continue; uint32_t kd = rkind(a);
+        for (size_t k = 0; k < slotEnd(i); k++) { uint32_t a = slotPeek(i, (uint32_t)k); if (!a) continue; uint32_t kd = rkind(a);
             if (kd == K_REAL) { snprintf(b, sizeof b, " %zu=%.17g", k, QD(LD64(a))); o += b; } else { snprintf(b, sizeof b, " %zu=k%u", k, kd); o += b; } }
         logf("%s%c", o.c_str(), 10); }
 }
 uint64_t yycHashSlots(uint64_t h, const Instance* i) {
     auto mix = [](uint64_t a, uint64_t b) { a ^= b + 0x9E3779B97F4A7C15ull + (a << 6) + (a >> 2); return a; };
-    for (size_t k = 0; k < i->yyslots.size(); k++) {
-        uint32_t a = i->yyslots[k]; if (!a) continue;
+    for (size_t k = 0; k < slotEnd(i); k++) {
+        uint32_t a = slotPeek(i, (uint32_t)k); if (!a) continue;
         uint32_t kd = rkind(a); h = mix(h, (uint64_t)k << 8 | kd);
         if (kd == K_REAL || kd == K_INT64) h = mix(h, LD64(a));
         else if (kd == K_INT32 || kd == K_BOOL) h = mix(h, LD32(a));

@@ -115,8 +115,15 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
   14,6 % de frames y el caballero 2,0 %. Grabar las barreras (~3,0 ms) no baja leyendo la casilla una vez por particula (06-12).
   **Recorte por camara (06-12):** 2 de cada 3 particulas de las barreras caian fuera de la pantalla; ya no se graban
   (`gfx::cameraRect`, `VS_SINRECORTEFOG` para comparar; huellas y capturas identicas en PC). Vita: Lubella (444 MHz) barreras
-  2,6 → 1,1 ms y frames perdidos 14,6 → 2,4 %; Moka (casi toda a 500 MHz) 4,9 → 2,1 ms y 34,9 → 15,7 %. Quedan tirones
-  de logica de 40-50 ms con Moka, sin diagnosticar. Ojo: el perfilador de dibujo (`save/profdibujo`) infla mucho el coste por instancia (~9 us de mas cada una). (2) Gatos "manchados" en `rmChurch17`: `pal_swap` compara
+  2,6 → 1,1 ms y frames perdidos 14,6 → 2,4 %; Moka (casi toda a 500 MHz) 4,9 → 2,1 ms y 34,9 → 15,7 %. Quedaban tirones
+  de logica de 40-50 ms con Moka.
+  **Tirones de Moka (06-12):** al estallar las bombas se crean ~950 `oFxDarkExplosion` en un frame; cada instancia reservaba una
+  tabla dispersa de 3 KB y las listas por objeto se rehacian con cada bomba. Ahora las variables van compactas por objeto y las
+  altas se anaden a las listas. PC: ese frame 3,6 → 1,6 ms, huellas identicas. Vita: logica maxima 47,6 → 23-26 ms (dos pasadas;
+  la de antes casi toda a 500 MHz). Otro tiron aparte: una pagina de textura se leia de la tarjeta en plena pelea (dibujo 41-109 ms); las 10
+  paginas (20 MB) se cargan al arrancar (`gfx::preloadAll`) y el dibujo maximo queda en 21 ms. El registro anota `[tiron]` si la
+  logica de un paso pasa de 25 ms. Sin resolver: Moka sigue perdiendo frames (19-24 % en estas dos pasadas; la pelea es
+  aleatoria) y la pasada de Lubella con `preloadAll` no dejo registro. Ojo: el perfilador de dibujo (`save/profdibujo`) infla mucho el coste por instancia (~9 us de mas cada una). (2) Gatos "manchados" en `rmChurch17`: `pal_swap` compara
   con umbral 5e-8 y en la Vita se compilaba en `mediump`; con `highp` (solo ese shader) los gatos salen como en PC (visto en la
   Vita). El gato morado con manchas naranjas tambien sale en PC: es su paleta. (3) Caballero (`rmChurch14`): logica y dibujo
   ~15 ms cada uno con barreras + hojas `oFxLeaf`; sin reproducir aun en PC (el modo monkey no llega a pelear).

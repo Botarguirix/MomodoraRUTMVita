@@ -76,6 +76,7 @@ void stats(int& pagesLoaded, size_t& bytes);
 extern uint64_t gVertsTotal, gDrawsTotal;
 extern std::string gShaderCacheDir;   // Vita: carpeta donde guardar los shaders compilados (vacia = sin cache)
 void preload(int page);              // pide la pagina al hilo cargador (cambio de room, objetos nuevos)
+void preloadAll();   // todas las paginas, si ocupan menos de la mitad del presupuesto
 void roomStart();                    // el siguiente frame carga ya lo visible (entrada a sala sin parpadeo)
 
 struct Perf { int loads = 0, evictions = 0, draws = 0, uploadFails = 0, asyncLoads = 0, missing = 0; double waitMs = 0, loadMs = 0, readMs = 0, inflateMs = 0, uploadMs = 0, swapMs = 0, flushMs = 0, fogMs = 0; long verts = 0; int gpuFreeMB = -1; };
