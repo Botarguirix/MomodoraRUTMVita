@@ -349,7 +349,7 @@ de 300 s con el recuento activado; frames = llamadas a `glXSwapBuffers` del hilo
 | 3.2 | OpenGL → vitaGL | ❌ | 101 funciones `gl*` (fijas clásicas + shaders + framebuffers, todas en vitaGL) y 9 `glX*`; contexto a 960×544 |
 | 3.3 | OpenAL → audio | ❌ | 37 funciones `al*`/`alc*`; mezclador sin bloqueos, < 1 ms por frame, música `.oggx` en streaming |
 | 3.4 | X11, Xrandr, Xxf86vm | ❌ | 64 funciones `X*`; sustitutos; teclado → mando (A saltar, S cuerpo a cuerpo, D distancia, Q rodar, W objeto, E cambiar, Tab mapa, Mayús menú) |
-| 3.5 | Steam, curl, ssl | ❌ | Sustitutos (sin logros ni red) |
+| 3.5 | Steam, curl, ssl | ✅ | Sustitutos, sin red. **06-12:** los 9 logros del juego se guardan en `save/logros.ini` y se ven en la pausa (pestaña del trofeo). Pantalla vista en la Vita; concesión probada en PC (final y mapa), falta ver uno ganado jugando |
 | 3.6 | Datos del juego | ❌ | `game.unx` y música desde la copia del usuario; comprobar huella |
 
 ## 4. Primer arranque · alcanzable: **pantalla de título en la Vita, con captura**

@@ -33,6 +33,7 @@ struct ModsCfg {
 extern ModsCfg gMods;
 bool fichaControles(int tipo);   // el juego va a dibujar su ficha de teclado o mando: true = la sustituye la de la Vita (controles.png)
 void fichaIconos(int tipo);
+void momoLogrosAbrir();   // pantalla de logros (pestana de la pausa)
 void mandoAbrir();   // pantalla para cambiar los botones
 int momoTipoDe(double v, int& ultimo);   // lo mismo que momoTipo con otra variable
 int momoTipo();   // fuerza el tipo de control a mando (2) o alternativo (3); 0 = no se toca

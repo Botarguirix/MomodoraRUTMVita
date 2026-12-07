@@ -682,7 +682,7 @@ extern void (*gOverlayHook)(Game&);
 extern int gHudPercent;   // vm.cpp: tamano del HUD (MODS)
 int logrosTotal(); int logrosHechos(); bool logroInfo(int k, std::string& name); void logrosReset();   // logros.cpp
 extern void (*gLogroToast)(const std::string&);
-bool logrosOverlay(Game& g);
+bool logrosOverlay(Game& g); void momoLogrosDibujar(Game& g, bool verOcultos);
 extern void (*gPreDrawHook)(Game&);
 void overlayBegin(Game& g);
 void overlaySize(int& w, int& h);
@@ -922,7 +922,7 @@ void fichaDibujar(Game& g) {
     } else overlayText(g, 24 * e, 8 * e, "\x14 Cambiar botones", 0.4 * e, 0xFFFFFF, 1);
 }
 // Pantalla para cambiar los botones (triangulo en la ficha de controles): cambia el tipo de mando que se esta viendo.
-int gMandoSel = 0; bool gMandoEspera = false;
+int gMandoSel = 0; bool gMandoEspera = false, gVerOcultos = false;   // gVerOcultos: pantalla de logros
 const char* const kAccion[6] = {"Saltar", "Golpear", "Arco", "Esquivar", "Usar objeto", "Cambiar objeto"};
 void mandoDibujar(Game& g, float x0, float y0, float x1, float y1) {
     overlayText(g, x0 + 20, y0 + 12, gFichaTipo ? "BOTONES: Mando (alt.)" : "BOTONES: Mando", 0.6, 0x00CCFF, 1);
@@ -962,6 +962,7 @@ void drawOverlay(Game& g) {
         overlayRect(W - 364.f, H - 28.f, W - 4.f, H - 4.f, 0, 0.6f);   // abajo a la derecha: arriba esta la vida
         overlayText(g, W - 358.0, H - 26.0, b, 0.4, 0xFFFFFF, 1);
     }
+    if (gMenuOpen && gMenu == 4) { momoLogrosDibujar(g, gVerOcultos); return; }
     if (gMenuOpen) {
         float x0 = W * 0.5f - 320, y0 = H * 0.5f - 200, x1 = W * 0.5f + 320, y1 = H * 0.5f + 200;
         overlayRect(0, 0, (float)W, (float)H, 0, 0.45f);
@@ -1119,6 +1120,7 @@ bool cheatsInput(Game& g, uint32_t b) {
     uint32_t dirs = b & 15, act = pr;   // repeticion al mantener una direccion
     if (dirs) { if (++gRepeat > 24 && gRepeat % 4 == 0) act |= dirs; } else gRepeat = 0;
     if (gMenu == 3) { mandoPulsado(act, pr); return true; }
+    if (gMenu == 4) { if (pr & 16) gVerOcultos = !gVerOcultos; if (pr & 32) { gMenuOpen = false; gBlockInput = true; } return true; }
     if (gMenu == 2 && gLogroList) {   // lista de logros: arriba/abajo, X u O vuelve a MODS
         int n = logrosTotal();
         if (act & 1) gLogroTop = std::max(0, gLogroTop - 1);
@@ -1152,6 +1154,7 @@ bool cheatsInput(Game& g, uint32_t b) {
     return true;   // el frame en que se cierra tampoco avanza
 }
 
+void momoLogrosAbrir() { gMenu = 4; gMenuOpen = true; gRepeat = 0; gVerOcultos = false; }
 void mandoAbrir() { gFichaTipo = momoTipo() == 3; gMenu = 3; gMenuOpen = true; gRepeat = 0; gMandoSel = 0; gMandoEspera = false; }
 bool fichaControles(int tipo) {
     static bool mirado = false;

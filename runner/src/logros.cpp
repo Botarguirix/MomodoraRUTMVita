@@ -2,12 +2,14 @@
 // steam_stats_ready() -> global.steam_api = 1) y entonces llama a steam_get/set_achievement y steam_get/set_stat_int.
 // Aqui esas funciones guardan en save/logros.ini, en la propia consola. La nube, las tablas de puntuacion y las
 // capturas siguen desactivadas (las otras funciones steam_* de fn_core.cpp devuelven "sin datos").
+// Momodora hace lo mismo con sus 9 logros (tabla kMomo); se ven en la pestana que anade el runner a la barra de pausa (momoBarra).
 // Se guarda con bgio: durante el Boss Rush (modo aislado) un logro se ve pero no se escribe en la tarjeta.
 #include "runtime.h"
 #include "bgio.h"
 #include "gfx.h"
 #include "debugtour.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <map>
@@ -16,12 +18,27 @@
 
 namespace vs {
 extern std::string gSaveDir;
+extern bool gMomoDraw;
 void (*gLogroToast)(const std::string&) = nullptr;   // debugtour.cpp: aviso en pantalla
 
 namespace {
 struct LogroDef { const char* id; const char* nombre; const char* desc; const char* icon = nullptr; };
 #include "logros_tabla.inc"
 const int kNumLogros = sizeof(kLogros) / sizeof(kLogros[0]);
+// Momodora: nombre y como se consigue, en ingles y en espanol. foto: fotograma del sprite. oculto: como en Steam, hasta conseguirlo
+struct LogroMomo { const char *id, *en, *enDesc, *es, *esDesc, *spr; int foto; bool oculto; };
+const LogroMomo kMomo[] = {
+    {"ACH_CHOIR", "Faithful", "Defeat Archpriestess Choir.", "Fiel", "Vence a la archisacerdotisa Choir.", "sChoirIdle1", 0, true},
+    {"ACH_MAP", "Explorer", "Reveal the whole map.", "Explorador", "Descubre el mapa completo.", "sMenuIcons", 2, false},
+    {"ACH_FLORIST", "Bug Collector", "Bring every Ivory Bug to the bunny florist.", "Entomólogo", "Lleva todos los insectos de marfil a la florista.", "sFloristIdle", 0, false},
+    {"ACH_VITALITY", "Healthy!", "Collect every Vitality Fragment.", "¡Fuerte y sano!", "Reúne todos los fragmentos de vitalidad.", "VitFrag1", 0, false},
+    {"ACH_IMP", "P-pleasegiveittome!", "Give a Dirty Shroom to an imp girl.", "¿P-porfavormelodas?", "Dale un hongo sucio (Dirty Shroom) a una diablilla.", "sImpNPC", 0, true},
+    {"ACH_END", "True Ending", "See the true ending.", "Final de verdad", "Llega al final verdadero.", "sKahoPraying", 0, true},
+    {"ACH_PEACE", "Pacifist", "Finish the game without killing common enemies.", "Pacifista", "Termina el juego sin matar enemigos comunes.", "sCatIdle", 0, false},
+    {"ACH_NODEATH", "Imperishable", "Finish the game without dying.", "Inmortal", "Termina el juego sin morir.", "sKahoIdle", 0, false},
+    {"ACH_INSANE", "Don't even try this.", "Finish the game on Insane.", "Ni lo intentes", "Termina el juego en dificultad Insano.", "sDeadlySpookyRedSkull", 0, false},
+};
+const int kNumMomo = sizeof(kMomo) / sizeof(kMomo[0]);
 std::map<std::string, int> gHave, gStats;
 bool gLoaded = false;
 std::string path() { return gSaveDir + "/logros.ini"; }
@@ -40,12 +57,18 @@ void load() {
     }
 }
 void save() {
-    std::string o = "; Logros locales de Valdis Story PSVITA (9.10)\n";
+    std::string o = "; Logros locales\n";
     for (auto& [k, v] : gHave) if (v) o += k + "=1\n";
     for (auto& [k, v] : gStats) o += "stat." + k + "=" + std::to_string(v) + "\n";
     bgio::write(path(), o);
 }
-const char* nombre(const std::string& id) { for (auto& l : kLogros) if (id == l.id) return l.nombre; return nullptr; }
+bool momoEs() {   // idioma del juego (config.ini): textos en espanol o en ingles
+    static bool es = false, leido = false; static std::chrono::steady_clock::time_point cuando;   // se relee a los 2 s
+    const auto ya = std::chrono::steady_clock::now();
+    if (!leido || ya - cuando > std::chrono::seconds(2)) { std::string t; es = bgio::read(gSaveDir + "/config.ini", t) && t.find("language=\"es") != std::string::npos; leido = true; cuando = ya; }
+    return es;
+}
+const char* nombre(const std::string& id) { if (gMomoDraw) for (auto& l : kMomo) if (id == l.id) return momoEs() ? l.es : l.en; for (auto& l : kLogros) if (id == l.id) return l.nombre; return nullptr; }
 const char* icono(const std::string& id) { for (auto& l : kLogros) if (id == l.id) return l.icon; return nullptr; }
 } // namespace
 
@@ -75,6 +98,57 @@ bool logroIconDraw(Game& g, const std::string& id, bool have, float x, float y, 
     uint32_t cc[4] = {0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF};
     gfx::quad(t, xy, uv, cc, a);
     return true;
+}
+// Momodora: el sprite del juego, recortado y centrado en el cuadro (x, y, lado)
+static bool momoIcono(Game& g, const std::string& id, bool on, float x, float y, float s, float a) {
+    if (logroIconDraw(g, id, on, x, y, s, a)) return true;
+    for (auto& l : kMomo) if (id == l.id) {
+        int spr = -1;
+        if (auto it = g.d.spriteByName.find(l.spr); it != g.d.spriteByName.end()) spr = it->second;
+        else if (auto o = g.d.objByName.find(l.spr); o != g.d.objByName.end()) spr = g.d.objects[o->second].sprite;
+        if (spr < 0 || spr >= (int)g.sprites.size() || (int)g.sprites[spr].frames.size() <= l.foto) return false;
+        const SFrame& f = g.sprites[spr].frames[l.foto]; if (f.sw < 1 || f.sh < 1) return false;
+        const float e = std::min((s - 4) / f.sw, (s - 4) / f.sh), w = f.sw * e, h = f.sh * e, x0 = x + (s - w) / 2, y0 = y + (s - h) / 2;
+        const float xy[8] = {x0, y0, x0 + w, y0, x0 + w, y0 + h, x0, y0 + h}, uv[8] = {(float)f.sx, (float)f.sy, (float)f.sx + f.sw, (float)f.sy, (float)f.sx + f.sw, (float)f.sy + f.sh, (float)f.sx, (float)f.sy + f.sh};
+        const uint32_t c = on ? 0xFFFFFF : 0x000000, cc[4] = {c, c, c, c};   // sin conseguir: la silueta
+        gfx::quad(f.tex, xy, uv, cc, on ? a : a * 0.75f);
+        return true;
+    }
+    return false;
+}
+// Pantalla de logros de Momodora (pausa -> logros; debugtour.cpp). verOcultos: ensena tambien como se consiguen los ocultos
+void momoLogrosDibujar(Game& g, bool verOcultos) {
+    load();
+    int W, H; overlaySize(W, H);
+    static bool es = false; static int visto = -100; if (g.frame != visto) { visto = g.frame; es = momoEs(); }
+    int n = 0; for (auto& l : kMomo) n += gHave.count(l.id) && gHave[l.id];
+    const float x0 = W * 0.5f - 340, x1 = W * 0.5f + 340, y0 = H * 0.5f - 260, y1 = H * 0.5f + 260;
+    overlayRect(0, 0, (float)W, (float)H, 0, 0.5f); overlayRect(x0, y0, x1, y1, 0x200A16, 0.96f);
+    overlayRect(x0, y0, x1, y0 + 3, 0xB0D8F8, 1); overlayRect(x0, y1 - 3, x1, y1, 0xB0D8F8, 1);
+    overlayText(g, x0 + 20, y0 + 10, es ? "LOGROS" : "ACHIEVEMENTS", 0.5, 0xFFFFFF, 1);
+    overlayText(g, x1 - 80, y0 + 10, std::to_string(n) + " / " + std::to_string(kNumMomo), 0.5, 0x60C8F8, 1);
+    for (int k = 0; k < kNumMomo; k++) {
+        const LogroMomo& l = kMomo[k]; const bool on = gHave.count(l.id) && gHave[l.id], tapado = l.oculto && !on && !verOcultos;
+        const float y = y0 + 42 + k * 49;
+        overlayRect(x0 + 12, y, x1 - 12, y + 46, on ? 0x502878 : 0x38142A, 1);
+        overlayRect(x0 + 15, y + 3, x0 + 55, y + 43, on ? 0x7848A8 : 0x685060, 1);
+        if (tapado) overlayText(g, x0 + 30, y + 13, "?", 0.5, 0xFFFFFF, 1); else momoIcono(g, l.id, on, x0 + 15, y + 3, 40, 1);
+        overlayText(g, x0 + 68, y + 3, tapado ? (es ? "Logro oculto" : "Hidden achievement") : es ? l.es : l.en, 0.42, on ? 0x60C8F8 : 0xC0B8C0, 1);
+        overlayText(g, x0 + 68, y + 24, tapado ? "..." : es ? l.esDesc : l.enDesc, 0.36, on ? 0xFFFFFF : 0xA098A0, 1);
+        if (on) overlayText(g, x1 - 150, y + 13, es ? "Conseguido" : "Unlocked", 0.38, 0x80E890, 1);
+    }
+    overlayText(g, x0 + 20, y1 - 28, es ? (verOcultos ? "\x12 volver   \x11 tapar los ocultos" : "\x12 volver   \x11 ver los ocultos") : verOcultos ? "\x12 back   \x11 cover hidden ones" : "\x12 back   \x11 reveal hidden ones", 0.36, 0xC0B8C0, 1);
+}
+// Pestana de logros en la barra de pausa, en pixeles del juego: copa en un hueco de 24x24 como los demas iconos y, si es la elegida, su titulo
+void momoBarraLogros(Game& g, double x, double y, bool elegida) {
+    static const char* const kCopa[13] = {"..#########..", "..#########..", "####.######.#", "#.#.#######.#", "#.#.#######.#", ".##.######.#.", "...#######...", "....#####....", ".....###.....", "......#......", "......#......", "....#####....", "...#######..."};
+    const uint32_t c = elegida ? 0xFFFFFF : 0x93B0C4, cc[4] = {c, c, c, c}; const float uv[8] = {}, px = (float)x + 5, py = (float)y + 5;
+    for (int j = 0; j < 13; j++) for (int i = 0; i < 13; i++) if (kCopa[j][i] == '#') {
+        int n = 1; while (i + n < 13 && kCopa[j][i + n] == '#') n++;
+        const float a = px + i, b = py + j, xy[8] = {a, b, a + n, b, a + n, b + 1, a, b + 1};
+        gfx::quad(-1, xy, uv, cc, elegida ? 1.f : 0.7f); i += n;
+    }
+    if (elegida) g.drawText(16, y + 6, momoEs() ? "LOGROS" : "ACHIEVEMENTS", 1, 1, 0, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 1, -1, -1);
 }
 // sprite del icono: anim_<nombre>_idle, <nombre>_idle o el sprite del objeto; -1 = trofeo
 static int iconSprite(Game& g, const char* icon) {
@@ -106,7 +180,7 @@ bool logrosOverlay(Game& g) {
     float ix = x0 + 8, iy = y0 + 6, is = 46;
     overlayRect(ix, iy, ix + is, iy + is, 0x403020, 0.9f * a);
     int spr = iconSprite(g, t.icon);
-    if (logroIconDraw(g, t.id, true, ix + 1, iy + 1, is - 2, a)) {
+    if (gMomoDraw ? momoIcono(g, t.id, true, ix + 1, iy + 1, is - 2, a) : logroIconDraw(g, t.id, true, ix + 1, iy + 1, is - 2, a)) {
     } else if (spr >= 0 && spr < (int)g.sprites.size() && g.sprites[spr].w > 0 && g.sprites[spr].h > 0) {
         const RSprite& rs = g.sprites[spr];
         double sc = std::min((is - 4) / (double)rs.w, (is - 4) / (double)rs.h);
@@ -119,7 +193,7 @@ bool logrosOverlay(Game& g) {
         overlayRect(ix + 20, iy + 24, ix + 26, iy + 32, gold, a);
         overlayRect(ix + 14, iy + 32, ix + 32, iy + 37, gold, a);
     }
-    overlayText(g, x0 + 66, y0 + 8, "¡Logro desbloqueado!", 0.4, 0x00CCFF, a);
+    overlayText(g, x0 + 66, y0 + 8, gMomoDraw && !momoEs() ? "Achievement unlocked!" : "¡Logro desbloqueado!", 0.4, 0x00CCFF, a);
     overlayText(g, x0 + 66, y0 + 30, name, 0.45, 0xFFFFFF, a);
     return true;
 }

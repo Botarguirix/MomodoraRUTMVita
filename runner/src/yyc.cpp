@@ -849,11 +849,37 @@ extern "C" void __wrap_F_6a86c6(CPU* c) {
 }
 // F_2139c2 (paso de Ajustes, en la pausa y en el titulo): "CUSTOMIZE KEYS" es para teclado y con el mando no se puede salir de el (espera
 // una tecla). Al confirmar esa fila (cursor, casilla 496) se abre la pantalla de botones de la Vita (F_2af29: checkConfirmPressed).
+// Una sola vez por frame: estos menus se procesan al dibujar, y con el juego parado (menu del runner abierto) el boton sigue contando como
+// recien pulsado; sin esto la pantalla se volvia a abrir en cada imagen y no se podia salir.
 extern "C" void F_2af29(CPU* c); extern "C" void __real_F_2139c2(CPU* c);
+static bool unaVezPorFrame() { static int visto = -1; if (G->frame == visto) return false; visto = G->frame; return true; }
 extern "C" void __wrap_F_2139c2(CPU* c) {
     const uint32_t self = LD32(c->r[4] + 4), other = LD32(c->r[4] + 8);
-    if (momoTipo() && toValue(varRef(self, 496)).num() == 6 && llamarScript(c, F_2af29, self, other) > 0.5) { mandoAbrir(); c->r[4] += 4; return; }
+    if (momoTipo() && toValue(varRef(self, 496)).num() == 6 && llamarScript(c, F_2af29, self, other) > 0.5) { if (unaVezPorFrame()) mandoAbrir(); c->r[4] += 4; return; }
     __real_F_2139c2(c);
+}
+// F_23ecd1 (mainDrawMenus): una pestana mas en la barra de pausa, la de logros, entre Ajustes y Salir. El juego tiene cinco (casilla 180:
+// 0 a 4, en circulo); la 5 es la nueva: no la conoce, asi que ni la dibuja ni hace nada al confirmar. Al moverse se corrige aqui, antes de
+// dibujar. Casilla 508 = 0: barra sin nada abierto. Los cinco iconos se juntan un poco (gBarraSpr, fn_draw.cpp).
+extern int gBarraSpr; extern bool gBarraLogros;
+extern "C" void F_26a7da(CPU* c); extern "C" void F_2be94(CPU* c); extern "C" void F_2c852(CPU* c); extern "C" void __real_F_23ecd1(CPU* c);
+extern "C" void __wrap_F_23ecd1(CPU* c) {
+    static int antes = 0, sprIconos = -2;
+    const uint32_t self = LD32(c->r[4] + 4), other = LD32(c->r[4] + 8);
+    Game& g = *G;
+    if (sprIconos == -2) { auto it = g.d.spriteByName.find("sMenuIcons"); sprIconos = it == g.d.spriteByName.end() ? -1 : it->second; }
+    if (static const char* fin = std::getenv("VS_LOGROFIN"); fin && g.frame == std::atoi(fin)) llamarScript(c, F_26a7da, self, other);   // pruebas: logros del final (scrEndingAchievements)
+    if (sprIconos < 0) { __real_F_23ecd1(c); return; }
+    const uint32_t ref = varRef(self, 180); int t = (int)toValue(ref).num(); const int era = t;
+    const bool barra = toValue(varRef(self, 508)).num() == 0 && toValue(varRef(self, 468)).num() > 0;
+    if (t != antes && barra) {
+        if (llamarScript(c, F_2be94, self, other) > 0.5) t = antes == 3 ? 5 : antes == 5 ? 4 : t;
+        else if (llamarScript(c, F_2c852, self, other) > 0.5) t = antes == 4 ? 5 : antes == 5 ? 3 : t;
+        if (t != era) rsetReal(ref, t);
+    }
+    antes = t;
+    gBarraSpr = sprIconos; gBarraLogros = t == 5; __real_F_23ecd1(c); gBarraSpr = -1;
+    if (t == 5 && barra && llamarScript(c, F_2af29, self, other) > 0.5 && unaVezPorFrame()) momoLogrosAbrir();
 }
 // F_39894 (elige los iconos segun el tipo de control) y F_3ea8f (setInputMode: lo aplica): sin teclado (momoTipo)
 extern "C" void __real_F_39894(CPU* c); extern "C" void __wrap_F_39894(CPU* c) { momoTipo(); __real_F_39894(c); }

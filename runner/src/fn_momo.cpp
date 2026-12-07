@@ -674,7 +674,7 @@ VS_FN(get_string_async) { return Value(-1.0); }
 VS_FN(external_define) { return Value(-1.0); }
 VS_FN(external_call) { return Value(0.0); }
 VS_FN(external_free) { return Value(); }
-VS_FN(steam_is_overlay_enabled) { return Value(0.0); }
+VS_FN(steam_is_overlay_enabled) { return Value(1.0); }   // sin esto oMain no da los logros por disponibles (casilla 293; logros.cpp)
 VS_FN(steam_reset_all_stats_achievements) { return Value(); }
 static int gpB(const Value& v) { int b = v.ival() - 32769; return (b >= 0 && b < 16) ? b : -1; }
 VS_FN(gamepad_button_check_pressed) { int b = gpB(a[1]); return Value(a[0].ival() == 0 && b >= 0 && g.in.gpPressed[b] ? 1.0 : 0.0); }

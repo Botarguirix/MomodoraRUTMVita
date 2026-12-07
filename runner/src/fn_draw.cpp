@@ -53,12 +53,17 @@ static void frameQuadCS(const SFrame& f, double ox, double oy, double x, double 
     gfx::quad(f.tex, xy, uv, c, (float)alpha);
 }
 
+int gBarraSpr = -1; bool gBarraLogros = false; void momoBarraLogros(Game& g, double x, double y, bool elegida);   // logros.cpp
 void Game::drawSpriteFrame(int spr, double sub, double x, double y, double xs, double ys, double rot, uint32_t col, double alpha) {
     if (spr < 0 || spr >= (int)sprites.size()) return;
     const RSprite& s = sprites[spr];
     if (s.frames.empty()) return;
     int n = (int)s.frames.size();
     int fi = (int)std::floor(sub); fi %= n; if (fi < 0) fi += n;
+    if (gBarraSpr == spr) {   // barra de pausa: hueco para la pestana de logros (yyc.cpp)
+        if (fi < 5) x = 169 + 20 * (fi == 4 ? 5 : fi); else if (fi == 5 && x > 200) return;   // con la pestana nueva el juego resalta su "icono 5", que es una flecha
+        else if (fi == 5) momoBarraLogros(*this, 249, y, gBarraLogros);
+    }
     uint32_t c[4] = {col, col, col, col};
     frameQuad(s.frames[fi], s.ox, s.oy, x, y, xs, ys, rot, c, alpha);
 }
