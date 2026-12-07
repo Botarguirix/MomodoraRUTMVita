@@ -11,7 +11,7 @@ propio (el de [ValdisStoryVita](https://github.com/Botarguirix/ValdisStoryVita))
 usuario a partir de **su propia copia** de Steam ("ruta mixta": ver [docs/RUTA_MIXTA.md](docs/RUTA_MIXTA.md)).
 
 **Versión 0.1.0-alpha** · Title ID `MOMO00003` · Estado: en desarrollo. Arranca y se juega en la Vita; el bosque va a 60 fps
-(medido a 444 MHz); se están recorriendo todas las salas buscando fallos. Sin release todavía.
+(medido a 444 MHz); se están recorriendo todas las salas buscando fallos. Los releases son solo de código: no llevan VPK.
 
 ### 🤖 Proyecto 100 % "vibecoded"
 
@@ -65,7 +65,7 @@ copia con las herramientas de `tools/mixta/` (pasos en [docs/RUTA_MIXTA.md](docs
 Native PS Vita port of *Momodora: Reverie Under the Moonlight* (GameMaker Studio 1.4). Not an emulator: it uses a custom runner
 (from ValdisStoryVita), and the game logic is generated on each user's PC from **their own Steam copy**.
 
-**Version 0.1.0-alpha** · Title ID `MOMO00003` · Status: in development, no release yet.
+**Version 0.1.0-alpha** · Title ID `MOMO00003` · Status: in development. Releases are source code only (no VPK).
 
 **100 % vibecoded:** everything was written by AI (**Claude Opus 5.5** as the main model, **Claude Haiku 5.5** for sub-agents, via
 Claude Code); the user directs and tests on real hardware.
