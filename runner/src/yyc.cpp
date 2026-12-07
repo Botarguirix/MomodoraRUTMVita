@@ -810,6 +810,40 @@ SCRIPT_WRAP(1ea98f)
 SCRIPT_WRAP(85928)
 SCRIPT_WRAP(11259)
 SCRIPT_WRAP(15014)
+// F_bd409: el efecto de hojas al acertar un golpe. TRUCOS "Hojas al golpear": mientras dura la llamada, su numero de hojas (constante
+// en gHojasCte, que comprueba el atajo del juego; 0 = sin atajo) vale menos; al volver se deja como estaba.
+static uint32_t gHojasCte = 0;
+// Los tres scripts que dibujan la ficha de controles del juego (teclado, mando y mando alternativo): en su lugar, la de la Vita
+#define FICHA_WRAP(a, tipo) extern "C" void __real_F_##a(CPU* c); extern "C" void __wrap_F_##a(CPU* c) { if (fichaControles(tipo)) scriptVacio(c); else __real_F_##a(c); }
+FICHA_WRAP(39ccd, 0) FICHA_WRAP(3dc09, 2)
+extern "C" void __real_F_3cd83(CPU* c);
+extern "C" void __wrap_F_3cd83(CPU* c) { if (fichaControles(1)) scriptVacio(c); else { fichaIconos(true); __real_F_3cd83(c); fichaIconos(false); } }
+// Los selectores de tipo de control usan una variable propia de su instancia: F_6aa7ad (dibujo de partida nueva), casilla 1060;
+// F_21a629 (dibujo de Ajustes), casilla 504. Se corrige antes de dibujar, asi el teclado no llega a verse.
+static void selectorMando(uint32_t self, uint32_t casilla) {
+    static int ultimo = 0; static uint32_t de = 0;
+    if (de != self) { de = self; ultimo = 0; }
+    const uint32_t a = varRef(self, casilla); if (rkind(a) != K_REAL) return;
+    const double v = rreal(a); const int t = momoTipoDe(v, ultimo); if (t && t != v) rsetReal(a, t);
+}
+#define SELECTOR_WRAP(a, casilla) extern "C" void __real_F_##a(CPU* c); extern "C" void __wrap_F_##a(CPU* c) { selectorMando(LD32(c->r[4] + 4), casilla); __real_F_##a(c); }
+SELECTOR_WRAP(6aa7ad, 1060) SELECTOR_WRAP(21a629, 504)
+// F_39894 (elige los iconos segun el tipo de control) y F_3ea8f (setInputMode: lo aplica): sin teclado (momoTipo)
+extern "C" void __real_F_39894(CPU* c); extern "C" void __wrap_F_39894(CPU* c) { momoTipo(); __real_F_39894(c); }
+extern "C" void __real_F_3ea8f(CPU* c);
+extern "C" void __wrap_F_3ea8f(CPU* c) {
+    const int t = momoTipo(); const uint32_t sp = c->r[4];
+    if (t && (int)LD32(sp + 16) > 0) { const uint32_t a = LD32(LD32(sp + 20)); const double v = toValue(a).num(); if (v != 2 && v != 3) rsetReal(a, 2); }
+    __real_F_3ea8f(c);
+}
+extern "C" void __real_F_bd409(CPU* c);
+extern "C" void __wrap_F_bd409(CPU* c) {
+    static const int kHojas[3] = {9, 4, 2};
+    if (!gHojasCte || !gMods.hojas) { __real_F_bd409(c); return; }
+    uint8_t* const p = gr(gHojasCte, 8);   // zona de constantes: ST64 no deja escribir ahi
+    const double antes = QD(LD64(gHojasCte)), n = -(double)kHojas[gMods.hojas];
+    memcpy(p, &n, 8); __real_F_bd409(c); memcpy(p, &antes, 8);
+}
 #ifndef __vita__   // (en la Vita, con estos envoltorios vita-elf-create del SDK se cae: 03-12-2026)
 // Tiempo inclusivo de algunos scripts con el perfilador (YYC_PERFIL). Cada uno con su -Wl,--wrap en CMakeLists.txt.
 // Sin perfilador cuesta una comprobacion por llamada.

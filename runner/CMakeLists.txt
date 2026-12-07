@@ -74,7 +74,7 @@ if(VITA)
     # el runtime registra las funciones con constructores estaticos: no descartar objetos
     target_compile_options(vsvita PRIVATE -O3 -Wall -Wno-unused-function -fno-fast-math -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables)   # sin tablas de desenrollado: vita-elf-create (SDK 2026-08) se cae con mas de ~4958 entradas .ARM.exidx
     # modo pruebas sin golpes: playerHit/playerHurt pasan por yyc.cpp (__wrap_), que con el modo dios no hacen nada
-    target_link_options(vsvita PRIVATE -Wl,--wrap=F_beb00 -Wl,--wrap=F_bc6e3 -Wl,--wrap=F_ca757 -Wl,--wrap=F_1ea98f -Wl,--wrap=F_85928 -Wl,--wrap=F_11259 -Wl,--wrap=F_15014 -Wl,--wrap=F_13c27 -Wl,--wrap=F_4b1c)
+    target_link_options(vsvita PRIVATE -Wl,--wrap=F_beb00 -Wl,--wrap=F_bc6e3 -Wl,--wrap=F_ca757 -Wl,--wrap=F_1ea98f -Wl,--wrap=F_85928 -Wl,--wrap=F_11259 -Wl,--wrap=F_15014 -Wl,--wrap=F_bd409 -Wl,--wrap=F_39ccd -Wl,--wrap=F_3cd83 -Wl,--wrap=F_3dc09 -Wl,--wrap=F_39894 -Wl,--wrap=F_3ea8f -Wl,--wrap=F_6aa7ad -Wl,--wrap=F_21a629 -Wl,--wrap=F_13c27 -Wl,--wrap=F_4b1c)
     target_link_libraries(vsvita PRIVATE momogml
         vitaGL vitashark SceShaccCgExt mathneon taihen_stub SceShaccCg_stub
         vorbisfile vorbis ogg z
@@ -84,13 +84,17 @@ if(VITA)
     vita_create_self(eboot.bin vsvita UNSAFE)
     # Icono y LiveArea: con arte del juego (tools/make_livearea_personal.py, carpeta ignorada por git) si existe; si no, sin LiveArea
     set(SCE_ART ${CMAKE_SOURCE_DIR}/vita/sce_sys_personal)
+    set(FICHA)
+    if(EXISTS ${SCE_ART}/controles.png AND EXISTS ${SCE_ART}/controles2.png)   # ficha de controles del menu del juego (960x544)
+        set(FICHA FILE ${SCE_ART}/controles.png controles.png FILE ${SCE_ART}/controles2.png controles2.png)
+    endif()
     if(EXISTS ${SCE_ART}/icon0.png)
         vita_create_vpk(vsvita.vpk ${VITA_TITLEID} eboot.bin VERSION ${VITA_VERSION} NAME ${VITA_APP_NAME}
             FILE ${SCE_ART}/icon0.png sce_sys/icon0.png
             FILE ${SCE_ART}/pic0.png sce_sys/pic0.png
             FILE ${SCE_ART}/livearea/contents/bg.png sce_sys/livearea/contents/bg.png
             FILE ${SCE_ART}/livearea/contents/startup.png sce_sys/livearea/contents/startup.png
-            FILE ${CMAKE_SOURCE_DIR}/vita/sce_sys/livearea/contents/template.xml sce_sys/livearea/contents/template.xml)
+            FILE ${CMAKE_SOURCE_DIR}/vita/sce_sys/livearea/contents/template.xml sce_sys/livearea/contents/template.xml ${FICHA})
     else()
         vita_create_vpk(vsvita.vpk ${VITA_TITLEID} eboot.bin VERSION ${VITA_VERSION} NAME ${VITA_APP_NAME})
     endif()
@@ -104,7 +108,7 @@ elseif(NOT VS_TOOLS_ONLY)
     target_include_directories(vsrunner PRIVATE src ${SDL2_INCLUDE_DIRS} ${MOMO_XLRT_DIR})
     target_compile_options(vsrunner PRIVATE -O2 -Wall -Wno-unused-function -fno-fast-math)
     target_link_libraries(vsrunner PRIVATE ${SDL2_LIBRARIES} OpenGL::GL vorbisfile vorbis ogg z ${MOMO_GML_LIB})
-    target_link_options(vsrunner PRIVATE -Wl,--wrap=F_beb00 -Wl,--wrap=F_bc6e3 -Wl,--wrap=F_ca757 -Wl,--wrap=F_1ea98f -Wl,--wrap=F_85928 -Wl,--wrap=F_11259 -Wl,--wrap=F_15014 -Wl,--wrap=F_4b1c -Wl,--wrap=F_a4b5 -Wl,--wrap=F_130e6 -Wl,--wrap=F_13c27 -Wl,--wrap=F_14ddb -Wl,--wrap=F_b0593 -Wl,--wrap=F_40ae1 -Wl,--wrap=F_1bb956 -Wl,--wrap=F_406f4 -Wl,--wrap=F_b2c30 -Wl,--wrap=F_2b7c2 -Wl,--wrap=F_2c13c -Wl,--wrap=F_260560 -Wl,--wrap=F_b57f6 -Wl,--wrap=F_1bce04 -Wl,--wrap=F_412d0 -Wl,--wrap=F_50cc3 -Wl,--wrap=F_c1ad2 -Wl,--wrap=F_39327)   # modo pruebas sin golpes (yyc.cpp)
+    target_link_options(vsrunner PRIVATE -Wl,--wrap=F_beb00 -Wl,--wrap=F_bc6e3 -Wl,--wrap=F_ca757 -Wl,--wrap=F_1ea98f -Wl,--wrap=F_85928 -Wl,--wrap=F_11259 -Wl,--wrap=F_15014 -Wl,--wrap=F_bd409 -Wl,--wrap=F_39ccd -Wl,--wrap=F_3cd83 -Wl,--wrap=F_3dc09 -Wl,--wrap=F_39894 -Wl,--wrap=F_3ea8f -Wl,--wrap=F_6aa7ad -Wl,--wrap=F_21a629 -Wl,--wrap=F_4b1c -Wl,--wrap=F_a4b5 -Wl,--wrap=F_130e6 -Wl,--wrap=F_13c27 -Wl,--wrap=F_14ddb -Wl,--wrap=F_b0593 -Wl,--wrap=F_40ae1 -Wl,--wrap=F_1bb956 -Wl,--wrap=F_406f4 -Wl,--wrap=F_b2c30 -Wl,--wrap=F_2b7c2 -Wl,--wrap=F_2c13c -Wl,--wrap=F_260560 -Wl,--wrap=F_b57f6 -Wl,--wrap=F_1bce04 -Wl,--wrap=F_412d0 -Wl,--wrap=F_50cc3 -Wl,--wrap=F_c1ad2 -Wl,--wrap=F_39327)   # modo pruebas sin golpes (yyc.cpp)
     if(WIN32)
         target_link_libraries(vsrunner PRIVATE winmm)
     endif()

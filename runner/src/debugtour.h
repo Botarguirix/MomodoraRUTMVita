@@ -24,9 +24,14 @@ struct ModsCfg {
     int touch = 1;   // panel trasero: 0 apagado, 1 solo arriba (como Shotgun King Vita), 2 entero (mitades)
     int fog = 0;     // barreras de jefe (TRUCOS): 0 original, 1 una pasada, 2 ligeras, 3 solidas
     int orbes = 0;   // orbes de Moka (TRUCOS): 0 original, 1 agrupados (todas las capas normales y luego todos los brillos)
+    int hojas = 1;   // hojas al acertar un golpe (TRUCOS): 0 original (9), 1 menos (4), 2 minimas (2)
     int hud = 50;    // tamano del HUD en % (9.4): 100 original, 50 por defecto (pedido del usuario: al menos 50 % mas pequeno)
 };
 extern ModsCfg gMods;
+bool fichaControles(int tipo);   // el juego va a dibujar su ficha de teclado o mando: true = la sustituye la de la Vita (controles.png)
+void fichaIconos(bool poner);
+int momoTipoDe(double v, int& ultimo);   // lo mismo que momoTipo con otra variable
+int momoTipo();   // fuerza el tipo de control a mando (2) o alternativo (3); 0 = no se toca
 // Archivo de prueba en save/ con su nombre exacto o con sufijo "_xxx" antes de la extension (ver debugtour.cpp)
 void keysApplyPad(Game& g);   // main_vita.cpp: botones del mando que keys.txt mantiene pulsados, tras leer el mando real
 bool testFileExists(const std::string& saveDir, const std::string& base);

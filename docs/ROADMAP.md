@@ -123,7 +123,10 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
   la de antes casi toda a 500 MHz). Otro tiron aparte: una pagina de textura se leia de la tarjeta en plena pelea (dibujo 41-109 ms); las 10
   paginas (20 MB) se cargan al arrancar (`gfx::preloadAll`) y el dibujo maximo queda en 21 ms. El registro anota `[tiron]` si la
   logica de un paso pasa de 25 ms. Sin resolver: Moka sigue perdiendo frames (19-24 % en estas dos pasadas; la pelea es
-  aleatoria) y la pasada de Lubella con `preloadAll` no dejo registro. Ojo: el perfilador de dibujo (`save/profdibujo`) infla mucho el coste por instancia (~9 us de mas cada una). (2) Gatos "manchados" en `rmChurch17`: `pal_swap` compara
+  aleatoria) y la pasada de Lubella con `preloadAll` no dejo registro.
+  **Hojas al golpear (06-12, idea del usuario):** cada golpe acertado creaba 9 `oFxLeaf` y 27 `oTween`. Vita: 0,33 ms por hoja y frame
+  (dibujo 0,19 + tres animadores 0,14). TRUCOS "Hojas al golpear": Original (9), Menos (4, por defecto), Minimas (2); con Original,
+  huellas identicas en PC. `jump_leaf` se dibuja igual de caro (~0,25 ms cada una): pendiente abaratar `pal_swap`. Ojo: el perfilador de dibujo (`save/profdibujo`) infla mucho el coste por instancia (~9 us de mas cada una). (2) Gatos "manchados" en `rmChurch17`: `pal_swap` compara
   con umbral 5e-8 y en la Vita se compilaba en `mediump`; con `highp` (solo ese shader) los gatos salen como en PC (visto en la
   Vita). El gato morado con manchas naranjas tambien sale en PC: es su paleta. (3) Caballero (`rmChurch14`): logica y dibujo
   ~15 ms cada uno con barreras + hojas `oFxLeaf`; sin reproducir aun en PC (el modo monkey no llega a pelear).
@@ -358,7 +361,7 @@ de 300 s con el recuento activado; frames = llamadas a `glXSwapBuffers` del hilo
 
 | # | Tarea | Estado | Notas |
 |---|---|---|---|
-| 5.1 | Controles | ✅ | Mapeo elegido por el usuario (03-12): L/R físicos = L2/R2 (LT/RT), panel trasero = L1/R1 (LB/RB; MODS → «Panel trasero»: apagado, solo arriba o entero). Con `input mode=1` el juego usa RB, LB y LT (no RT) |
+| 5.1 | Controles | ✅ | **06-12, pedido por el usuario:** L arco, R esquivar, círculo cambiar de objeto, cruz saltar, cuadrado golpear, triángulo usar objeto, SELECT (mantener) mapa, START menú; círculo sigue cancelando en los menús (`momoMandos`, debugtour.cpp; visto en la Vita con botones programados, salvo cambiar de objeto y mapa). Solo quedan dos tipos, Mando (lo anterior) y Mando (alt.), que es el alternativo del juego con L y R: L cambiar de objeto, círculo arco, R esquivar; el tipo Teclado se quitó (`momoTipo`). La pantalla de controles del juego (solo iconos sueltos y textos, sin dibujo de mando) se sustituye por una ficha de la PS Vita si el VPK lleva `controles.png` (personal, no va en el repositorio), con el tipo elegido arriba (`controles2.png` para el alternativo); los iconos de Xbox y de teclado se cambian por los de PlayStation que ya trae el juego (`momoIconos`). Antes (03-12): L/R físicos = L2/R2 (LT/RT), panel trasero = L1/R1 (LB/RB; MODS → «Panel trasero»: apagado, solo arriba o entero). Con `input mode=1` el juego usa RB, LB y LT (no RT) |
 | 5.2 | Escalado 320×240 → 960×544 | ➡️ | 2× exacto (640×480) o 725×544 lleno; elegible en opciones |
 | 5.3 | Guardar y cargar | ➡️ | Partidas en `ux0:data`; respaldo antes de cada instalación |
 | 5.4 | Audio y música | ➡️ | |
