@@ -847,6 +847,14 @@ extern "C" void __wrap_F_6a86c6(CPU* c) {
     }
     __real_F_6a86c6(c);
 }
+// F_2139c2 (paso de Ajustes, en la pausa y en el titulo): "CUSTOMIZE KEYS" es para teclado y con el mando no se puede salir de el (espera
+// una tecla). Al confirmar esa fila (cursor, casilla 496) se abre la pantalla de botones de la Vita (F_2af29: checkConfirmPressed).
+extern "C" void F_2af29(CPU* c); extern "C" void __real_F_2139c2(CPU* c);
+extern "C" void __wrap_F_2139c2(CPU* c) {
+    const uint32_t self = LD32(c->r[4] + 4), other = LD32(c->r[4] + 8);
+    if (momoTipo() && toValue(varRef(self, 496)).num() == 6 && llamarScript(c, F_2af29, self, other) > 0.5) { mandoAbrir(); c->r[4] += 4; return; }
+    __real_F_2139c2(c);
+}
 // F_39894 (elige los iconos segun el tipo de control) y F_3ea8f (setInputMode: lo aplica): sin teclado (momoTipo)
 extern "C" void __real_F_39894(CPU* c); extern "C" void __wrap_F_39894(CPU* c) { momoTipo(); __real_F_39894(c); }
 extern "C" void __real_F_3ea8f(CPU* c);

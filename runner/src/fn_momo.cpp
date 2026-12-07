@@ -1,5 +1,6 @@
 // Momodora (ruta mixta): funciones integradas de GMS 1.4 que usa Momodora y que el runner de Valdis no tenia.
 // Lo que necesita graficos nuevos (superficies, shaders) es de momento un sustituto que no dibuja: ver docs/RUTA_MIXTA.md.
+#include "bgio.h"
 #include "runtime.h"
 #include "gfx.h"
 #include "audio.h"
@@ -92,7 +93,9 @@ VS_FN(file_text_open_write) {
 static TextFile* tf(const Value& v) { int i = v.ival(); return i >= 0 && i < (int)gTF.size() ? gTF[i].get() : nullptr; }
 VS_FN(file_text_close) {
     TextFile* t = tf(a[0]); if (!t) return Value();
-    if (t->write) { std::ofstream f(t->path, std::ios::binary); f << t->out; }
+    // por bgio, como file_exists y file_delete: escribiendo aparte, una partida en un hueco vacio al arrancar (o borrado) "no existia"
+    // hasta reiniciar el juego y RETRY llevaba a partida nueva. flush: al volver, la partida ya esta en la tarjeta
+    if (t->write) { bgio::write(t->path, t->out); bgio::flush(); }
     gTF[a[0].ival()].reset(); return Value();
 }
 VS_FN(file_text_eof) { TextFile* t = tf(a[0]); return Value(!t || t->line >= t->lines.size() ? 1.0 : 0.0); }

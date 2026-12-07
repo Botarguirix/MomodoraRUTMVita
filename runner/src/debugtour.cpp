@@ -383,24 +383,62 @@ void keysApplyPad(Game& g) {
 }
 // Iconos de boton: el juego trae los de PlayStation (los usaria en "PS4" y "VITA"), pero el binario del Mac elige los de Xbox o los de
 // teclado. Se cambian los fotogramas de esos sprites por los de sSony_1Keys (0 cruceta, 1 cruz, 2 cuadrado, 3 triangulo, 4 circulo,
-// 5 L1, 6 L2, 7 R1, 8 R2, 9 options), cada uno segun la accion que representa con los mandos de momoMandos.
-static void momoIconos(Game& g) {
+// 5 L1, 6 L2, 7 R1, 8 R2, 9 options), cada uno segun el boton de su accion (gMods.mando). La Vita no tiene L1 ni R1: L y R, y
+// "abajo + saltar" cuando saltar no es cruz, se dibujan aqui (Lienzo).
+enum { A_SALTAR, A_GOLPEAR, A_ARCO, A_ESQUIVAR, A_USAR, A_CAMBIAR };
+static const int kBotonSony[6] = {1, 4, 2, 3, 5, 7};   // cruz, circulo, cuadrado, triangulo, L, R -> fotograma de sSony_1Keys
+typedef decltype(RSprite::frames) Fotogramas;
+static Fotogramas gBotones;   // sSony_1Keys con L y R
+struct Lienzo {   // 32x24, como los iconos del juego
+    uint32_t px[24][32] = {};
+    void p(int x, int y, uint32_t c) { if (x >= 0 && x < 32 && y >= 0 && y < 24) px[y][x] = c; }
+    void marco(int x0, int y0, int x1, int y1, uint32_t c) { for (int x = x0; x <= x1; x++) p(x, y0, c), p(x, y1, c); for (int y = y0; y <= y1; y++) p(x0, y, c), p(x1, y, c); }
+    void pix(int x, int y, const char* const* f, int n, uint32_t c) { for (int j = 0; j < n; j++) for (int i = 0; f[j][i]; i++) if (f[j][i] == '#') p(x + i, y + j, c); }
+    void letra(int x, int y, bool r, uint32_t c) {   // L o R en su recuadro de 12x8
+        static const char* const L[4] = {"#..", "#..", "#..", "###"}; static const char* const R[4] = {"###", "#.#", "##.", "#.#"};
+        marco(x, y, x + 10, y + 7, c); pix(x + 4, y + 2, r ? R : L, 4, c);
+    }
+};
+static void momoIconos(Game& g, const int* m) {
     auto spr = [&](const char* n) { for (size_t k = 0; k < g.d.sprites.size() && k < g.sprites.size(); k++) if (g.d.sprites[k].name == n) return &g.sprites[k]; return (decltype(&g.sprites[0]))nullptr; };
     auto* sony = spr("sSony_1Keys"); auto* tut = spr("sTutorialSony_1");
     if (!sony || !tut || sony->frames.size() < 10 || tut->frames.size() < 9) return;
-    const auto botones = sony->frames;
-    auto tutorial = tut->frames;   // 6 arco, 7 esquivar
-    tutorial[6] = botones[7]; tutorial[7] = botones[5];
-    static const int kTec[8] = {0, 1, 7, 5, 2, 3, 4, 9};   // sPCKeys: mover, saltar, arco, esquivar, golpear, objeto, cambiar, menu
+    const uint32_t kCrema = 0xFF84AFB7, kGris = 0xFF2B3740;   // ABGR
+    auto foto = [](const Lienzo& l, int x, int y) {   // x, y: donde cae en el icono
+        SFrame f; f.tex = gfx::createDynamic((const unsigned char*)l.px, 32, 24, false); f.texW = 32; f.texH = 24;
+        f.sw = 32 - x; f.sh = 24 - y; f.tx = x; f.ty = y; f.bw = 32; f.bh = 24; return f;
+    };
+    static SFrame abajo[6]; static bool hecho = false;
+    if (!hecho) {
+        hecho = true; gBotones = sony->frames;
+        Lienzo l, r; l.letra(1, 0, false, kCrema); r.letra(1, 0, true, kCrema);
+        const SFrame fl = foto(l, gBotones[5].tx, gBotones[5].ty), fr = foto(r, gBotones[7].tx, gBotones[7].ty);
+        if (fl.tex != -1 && fr.tex != -1) { gBotones[5] = gBotones[6] = fl; gBotones[7] = gBotones[8] = fr; }
+        abajo[0] = tut->frames[2];
+        for (int b = 1; b < 6; b++) {   // abajo + boton
+            static const char* const kFlecha[3] = {"###", "###", ".#."}; static const char* const kMas[5] = {"..#..", "..#..", "#####", "..#..", "..#.."};
+            static const char* const kSim[3][5] = {{".###.", "#...#", "#...#", "#...#", ".###."}, {"#####", "#...#", "#...#", "#...#", "#####"}, {"..#..", ".#.#.", ".#.#.", "#...#", "#####"}};
+            static const char* const kAro[12] = {"....#####....", "..##.....##..", ".#.........#.", ".#.........#.", "#...........#", "#...........#", "#...........#", "#...........#", ".#.........#.", ".#.........#.", "..##.....##..", "....#####...."};
+            static const uint32_t kCol[3] = {0xFF2222CC, 0xFFC45CE8, 0xFF5CDE7C};
+            Lienzo c;
+            c.pix(0, 3, kFlecha, 2, kGris); c.pix(6, 3, kFlecha, 2, kGris); c.pix(3, 0, kFlecha, 2, kGris); c.pix(3, 7, kFlecha, 3, kCrema);
+            c.pix(12, 4, kMas, 5, kCrema);
+            if (b < 4) { c.pix(19, 0, kAro, 12, kCrema); c.pix(23, 3, kSim[b - 1], 5, kCol[b - 1]); } else c.letra(20, 2, b == 5, kCrema);
+            abajo[b] = foto(c, abajo[0].tx, abajo[0].ty); if (abajo[b].tex == -1) abajo[b] = abajo[0];
+        }
+    }
+    auto de = [&](int accion) { return gBotones[kBotonSony[m[accion]]]; };
+    auto tutorial = tut->frames;   // 1 saltar, 2 abajo + saltar, 4 usar objeto, 5 golpear, 6 arco, 7 esquivar
+    tutorial[1] = de(A_SALTAR); tutorial[2] = abajo[m[A_SALTAR]]; tutorial[4] = de(A_USAR); tutorial[5] = de(A_GOLPEAR); tutorial[6] = de(A_ARCO); tutorial[7] = de(A_ESQUIVAR);
     int n = 0;
-    for (const char* s : {"s360_1Keys", "s360_2Keys"}) if (auto* p = spr(s); p && p->frames.size() == botones.size()) { p->frames = botones; n++; }
+    for (const char* s : {"s360_1Keys", "s360_2Keys"}) if (auto* p = spr(s); p && p->frames.size() == gBotones.size()) { p->frames = gBotones; n++; }
     for (const char* s : {"sTutorialPC", "sTutorial360_1", "sTutorial360_2"}) if (auto* p = spr(s); p && p->frames.size() == tutorial.size()) { p->frames = tutorial; n++; }
-    if (auto* p = spr("sTutorial360_2"); p && p->frames.size() == tutorial.size()) p->frames[6] = botones[4];   // alternativo: arco con circulo
-    if (auto* p = spr("sPCKeys"); p && p->frames.size() == 8) { for (int k = 0; k < 8; k++) p->frames[k] = botones[kTec[k]]; n++; }
-    logf("[mandos] iconos de PlayStation en %d sprites%c", n, 10);
+    const Fotogramas tec = {gBotones[0], de(A_SALTAR), de(A_ARCO), de(A_ESQUIVAR), de(A_GOLPEAR), de(A_USAR), de(A_CAMBIAR), gBotones[9]};
+    if (auto* p = spr("sPCKeys"); p && p->frames.size() == tec.size()) { p->frames = tec; n++; }
+    logf("[mandos] iconos de la Vita en %d sprites%c", n, 10);
 }
-// Momodora: mandos elegidos por el usuario (06-12): L esquivar, R arco, circulo cambiar de objeto (cruz saltar, cuadrado golpear,
-// triangulo usar objeto, SELECT mapa y START menu ya eran asi). Se cambia el boton de cada accion en las globales del juego y no el
+// Momodora: mandos. Por defecto, los elegidos por el usuario (06-12): L esquivar, R arco, circulo cambiar de objeto (cruz saltar,
+// cuadrado golpear, triangulo usar objeto, SELECT mapa y START menu ya eran asi); se cambian desde la ficha de controles (gMods.mando). Se cambia el boton de cada accion en las globales del juego y no el
 // mando, para que circulo siga siendo "cancelar" en los menus. Vale para cualquier perfil de mando del juego (la Vita arranca con
 // otros valores que el PC); las teclas tienen sus propias globales y no se tocan.
 // Con monkey no se aplica (mismos botones al azar que en las medidas anteriores). En PC, solo con VS_MANDOVITA.
@@ -432,17 +470,20 @@ static void momoMandos(Game& g) {
     gMomoG = &g;
     if (!momoMandosOn()) return;
     const int tipo = momoTipo(); if (!tipo) return;
-    static bool iconos = false; if (!iconos) { iconos = true; momoIconos(g); }
+    const int* m = gMods.mando[tipo == 3];
+    static int conIconos[6] = {-1};
+    if (!std::equal(m, m + 6, conIconos)) { std::copy(m, m + 6, conIconos); momoIconos(g, m); }
     enum { A = 32769, B, X, Y, LB, RB, LT, RT, SEL, START };   // gp_face1...; LT y RT: L y R de la Vita (main_vita.cpp)
-    const struct { int casilla, boton; } kM[] = {{32, A}, {34, LT}, {42, X}, {44, tipo == 3 ? B : RT}, {38, Y}, {40, tipo == 3 ? RT : B}, {36, SEL}, {17, START}, {66, LB}};   // tipo 3: como el alternativo del juego, con esquivar en L
-    std::string antes; bool cambia = false;
-    for (auto& m : kM) {
-        double v; if (!yycGlobalGet(m.casilla, v)) return;   // el juego aun no las ha puesto
-        cambia |= v != m.boton; antes += " " + std::to_string((int)v - A);
+    static const int kB[6] = {A, B, X, Y, LT, RT};
+    const struct { int casilla, boton; } kM[] = {{32, kB[m[A_SALTAR]]}, {34, kB[m[A_ESQUIVAR]]}, {42, kB[m[A_GOLPEAR]]}, {44, kB[m[A_ARCO]]}, {38, kB[m[A_USAR]]}, {40, kB[m[A_CAMBIAR]]}, {36, SEL}, {17, START}, {66, LB}};
+    std::string antes, ahora; bool cambia = false;
+    for (auto& k : kM) {
+        double v; if (!yycGlobalGet(k.casilla, v)) return;   // el juego aun no las ha puesto
+        cambia |= v != k.boton; antes += " " + std::to_string((int)v - A); ahora += " " + std::to_string(k.boton - A);
     }
     if (!cambia) return;
-    for (auto& m : kM) yycGlobalSet(m.casilla, m.boton);
-    logf("[mandos] %s (antes:%s)%c", tipo == 3 ? "alternativo: L esquivar, R cambiar de objeto, circulo arco" : "L esquivar, R arco, circulo cambiar de objeto", antes.c_str(), 10);
+    for (auto& k : kM) yycGlobalSet(k.casilla, k.boton);
+    logf("[mandos] tipo %d, saltar esquivar golpear arco usar cambiar mapa menu -:%s (antes:%s)%c", tipo, ahora.c_str(), antes.c_str(), 10);
 }
 void debugTourBeforeStep(Game& g) {
     momoMandos(g);
@@ -696,13 +737,18 @@ void modsLoad() {
         else if (s == "barreras") gMods.fog = std::max(0, std::min(4, v));
         else if (s == "orbes") gMods.orbes = std::max(0, std::min(1, v));
         else if (s == "hojas") gMods.hojas = std::max(0, std::min(2, v));
+        else if (s == "mando1" || s == "mando2") {   // 1 y el boton de cada accion (1025431); solo si estan los seis
+            int m[6], vistos = 0, r = v; for (int k = 5; k >= 0; k--) { m[k] = r % 10; r /= 10; if (m[k] < 6) vistos |= 1 << m[k]; }
+            if (r == 1 && vistos == 63) std::copy(m, m + 6, gMods.mando[s == "mando2"]);
+        }
     }
     std::fclose(f);
     gHudPercent = gMods.hud;
 }
 void modsSave() {
     if (FILE* f = std::fopen((gSaveDir + "/mods.ini").c_str(), "w")) {
-        std::fprintf(f, "lang=%d\nfont=%d\ntsize=%d\nicons=%d\ntouch=%d\nhud=%d\nfog=%d\norbes=%d\nhojas=%d\n", gMods.lang, gMods.font, gMods.tsize, gMods.icons, gMods.touch, gMods.hud, gMods.fog, gMods.orbes, gMods.hojas);
+        std::fprintf(f, "lang=%d\nfont=%d\ntsize=%d\nicons=%d\ntouch=%d\nhud=%d\nbarreras=%d\norbes=%d\nhojas=%d\n", gMods.lang, gMods.font, gMods.tsize, gMods.icons, gMods.touch, gMods.hud, gMods.fog, gMods.orbes, gMods.hojas);
+        for (int t = 0; t < 2; t++) { int v = 1; for (int b : gMods.mando[t]) v = v * 10 + b; std::fprintf(f, "mando%d=%d\n", t + 1, v); }
         std::fclose(f);
     }
     logf("[mods] lang=%d font=%d tsize=%d icons=%d touch=%d hud=%d\n", gMods.lang, gMods.font, gMods.tsize, gMods.icons, gMods.touch, gMods.hud);
@@ -853,19 +899,54 @@ void activate(Game& g, int k, int dir) {   // dir 0 = X; -1/+1 = izquierda/derec
     }
 }
 
-// Ficha de controles (960x544, controles.png y controles2.png del VPK; en PC, VS_FICHA=carpeta). Se carga la primera vez que el juego abre esa pantalla.
-int gFichaTex[2] = {0, 0}, gFichaTipo = 0; bool gFichaVer = false;   // tipo elegido: 0 mando, 1 mando alternativo (controles2.png)
+// Ficha de controles: controles.png (960x544, sin las seis acciones) y controles_txt.png (400x240: una fila de 40 por accion, alineada
+// a la izquierda y, en la mitad derecha, a la derecha). Van en el VPK; en PC, VS_FICHA=carpeta. Se cargan al abrir esa pantalla.
+int gFichaTex[2] = {0, 0}, gFichaTipo = 0, gFichaFrame = -100; bool gFichaVer = false;   // tipo elegido: 0 mando, 1 mando alternativo
 void fichaDibujar(Game& g) {
-    if (!gFichaVer) return;
-    gFichaVer = false;
+    if (gFichaFrame != g.frame) { gFichaVer = false; return; }
     overlayBegin(g);
     int W, H; overlaySize(W, H);
-    const float x = (float)W, y = (float)H, xy[8] = {0, 0, x, 0, x, y, 0, y}, uv[8] = {0, 0, 960, 0, 960, 544, 0, 544}; const uint32_t c[4] = {0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF};
-    gfx::quad(gFichaTex[gFichaTipo], xy, uv, c, 1);
-    static const char* const kTipo[2] = {"<  Mando  >", "<  Mando (alt.)  >"};   // la ficha tapa el selector del juego
-    const float e = W / 960.0f;
-    static const int kX[2] = {402, 371};   // centrados
-    overlayText(g, kX[gFichaTipo] * e, 112 * e, kTipo[gFichaTipo], 0.5 * e, 0xFFFFFF, 1);
+    const float e = W / 960.0f; const uint32_t c[4] = {0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF};
+    if (gFichaVer) {
+        gFichaVer = false;
+        auto trozo = [&](int tex, float x, float y, float w, float h, float u, float v) {
+            const float xy[8] = {x * e, y * e, (x + w) * e, y * e, (x + w) * e, (y + h) * e, x * e, (y + h) * e}, uv[8] = {u, v, u + w, v, u + w, v + h, u, v + h};
+            gfx::quad(tex, xy, uv, c, 1);
+        };
+        trozo(gFichaTex[0], 0, 0, 960, 544, 0, 0);
+        static const struct { float x, y; bool der; } kSitio[6] = {{779, 249, false}, {779, 212, false}, {779, 286, false}, {779, 175, false}, {200, 133, true}, {748, 133, false}};   // por boton; mismos sitios que ficha_controles.py
+        for (int a = 0; a < 6; a++) { const auto& s = kSitio[gMods.mando[gFichaTipo][a]]; trozo(gFichaTex[1], s.der ? s.x - 196 : s.x - 4, s.y - 4, 200, 40, s.der ? 200 : 0, a * 40.0f); }
+        static const char* const kTipo[2] = {"<  Mando  >", "<  Mando (alt.)  >"};   // la ficha tapa el selector del juego
+        static const int kX[2] = {402, 371};   // centrados
+        overlayText(g, kX[gFichaTipo] * e, 112 * e, kTipo[gFichaTipo], 0.5 * e, 0xFFFFFF, 1);
+    } else overlayText(g, 24 * e, 8 * e, "\x14 Cambiar botones", 0.4 * e, 0xFFFFFF, 1);
+}
+// Pantalla para cambiar los botones (triangulo en la ficha de controles): cambia el tipo de mando que se esta viendo.
+int gMandoSel = 0; bool gMandoEspera = false;
+const char* const kAccion[6] = {"Saltar", "Golpear", "Arco", "Esquivar", "Usar objeto", "Cambiar objeto"};
+void mandoDibujar(Game& g, float x0, float y0, float x1, float y1) {
+    overlayText(g, x0 + 20, y0 + 12, gFichaTipo ? "BOTONES: Mando (alt.)" : "BOTONES: Mando", 0.6, 0x00CCFF, 1);
+    for (int k = 0; k < 8; k++) {
+        const float y = y0 + 62 + k * 34;
+        if (k == gMandoSel) overlayRect(x0 + 10, y - 4, x1 - 10, y + 28, 0x604020, 0.95f);
+        const uint32_t col = k == gMandoSel ? 0x00E0FF : 0xFFFFFF;
+        overlayText(g, x0 + 24, y, k < 6 ? kAccion[k] : k == 6 ? "Restablecer" : "Listo", 0.45, col, 1);
+        if (k < 6) overlayText(g, x0 + 340, y, k == gMandoSel && gMandoEspera ? std::string("Pulsa un botón...") : std::string(1, (char)(0x11 + gMods.mando[gFichaTipo][k])), 0.45, col, 1);
+    }
+    overlayText(g, x0 + 20, y1 - 32, gMandoEspera ? "\x11 \x12 \x13 \x14 \x15 \x16: si ya tenía otra acción, se intercambian" : "\x11 cambiar - \x12 volver", 0.35, 0xB0B0B0, 1);
+}
+void mandoPulsado(uint32_t act, uint32_t pr) {
+    static const uint32_t kBit[6] = {16, 32, 512, 1024, 128, 256};
+    int* m = gMods.mando[gFichaTipo];
+    if (gMandoEspera) {
+        for (int b = 0; b < 6; b++) if (pr & kBit[b]) { std::swap(*std::find(m, m + 6, b), m[gMandoSel]); gMandoEspera = false; modsSave(); break; }
+        return;
+    }
+    if (act & 1) gMandoSel = (gMandoSel + 7) % 8;
+    if (act & 2) gMandoSel = (gMandoSel + 1) % 8;
+    if ((pr & 16) && gMandoSel < 6) { gMandoEspera = true; return; }
+    if ((pr & 16) && gMandoSel == 6) { const ModsCfg def; std::copy(def.mando[gFichaTipo], def.mando[gFichaTipo] + 6, m); modsSave(); }
+    if ((pr & 32) || ((pr & 16) && gMandoSel == 7)) { gMenuOpen = false; gBlockInput = true; }
 }
 void drawOverlay(Game& g) {
     fichaDibujar(g);
@@ -886,6 +967,7 @@ void drawOverlay(Game& g) {
         overlayRect(0, 0, (float)W, (float)H, 0, 0.45f);
         overlayRect(x0, y0, x1, y1, 0x201010, 0.92f);
         overlayRect(x0, y0, x1, y0 + 3, 0x00CCFF, 1);
+        if (gMenu == 3) { mandoDibujar(g, x0, y0, x1, y1); return; }
         bool mods = gMenu == 2;
         if (mods && gLogroList) {
             overlayText(g, x0 + 20, y0 + 12, "LOGROS: " + std::to_string(logrosHechos()) + " de " + std::to_string(logrosTotal()), 0.6, 0x00CCFF, 1);
@@ -1000,6 +1082,7 @@ void cheatsStep(Game& g) {
 }
 
 bool cheatsInput(Game& g, uint32_t b) {
+    if (gMomoDraw) b |= (g.in.gpBtn[2] ? 512 : 0) | (g.in.gpBtn[3] ? 1024 : 0);   // cuadrado y triangulo
     uint32_t pr = b & ~gPrevBtn; gPrevBtn = b;
     auto clearPad = [&]() { for (bool& x : g.in.gpBtn) x = false; for (float& a : g.in.gpAxis) a = 0; };
     if (!gMenuOpen && logroScreenInput(g, b, pr)) { clearPad(); return true; }   // pantalla de logros (opciones de la pausa)
@@ -1009,6 +1092,7 @@ bool cheatsInput(Game& g, uint32_t b) {
         if ((b & 64) && (b & 128) && (b & 256) && (pr & (64 | 128 | 256))) {
             gMenu = 1; gMenuOpen = true; gRepeat = 0; if (!itemVisible(gSel)) gSel = stepSel(gSel, 1); clearPad(); return true;
         }
+        if ((pr & 1024) && momoMandosOn() && g.frame - gFichaFrame <= 2) { mandoAbrir(); clearPad(); return true; }
         if (b & 64) g.in.gpBtn[6] = g.in.gpBtn[7] = false;   // con SELECT, L y R son para TRUCOS: ni arco ni esquivar
         return false;
     }
@@ -1034,6 +1118,7 @@ bool cheatsInput(Game& g, uint32_t b) {
     if (gMsgFrames > 0) gMsgFrames--;
     uint32_t dirs = b & 15, act = pr;   // repeticion al mantener una direccion
     if (dirs) { if (++gRepeat > 24 && gRepeat % 4 == 0) act |= dirs; } else gRepeat = 0;
+    if (gMenu == 3) { mandoPulsado(act, pr); return true; }
     if (gMenu == 2 && gLogroList) {   // lista de logros: arriba/abajo, X u O vuelve a MODS
         int n = logrosTotal();
         if (act & 1) gLogroTop = std::max(0, gLogroTop - 1);
@@ -1067,6 +1152,7 @@ bool cheatsInput(Game& g, uint32_t b) {
     return true;   // el frame en que se cierra tampoco avanza
 }
 
+void mandoAbrir() { gFichaTipo = momoTipo() == 3; gMenu = 3; gMenuOpen = true; gRepeat = 0; gMandoSel = 0; gMandoEspera = false; }
 bool fichaControles(int tipo) {
     static bool mirado = false;
     if (!mirado) {
@@ -1076,26 +1162,24 @@ bool fichaControles(int tipo) {
 #else
         const char* dir = std::getenv("VS_FICHA"); const std::string ruta = dir ? std::string(dir) + "/" : "";
 #endif
-        if (!ruta.empty()) for (int k = 0; k < 2; k++) { int w = 0, h = 0; gFichaTex[k] = gfx::loadDynamic(ruta + (k ? "controles2.png" : "controles.png"), w, h); if (gFichaTex[k] == -1) gFichaTex[k] = 0; }
+        if (!ruta.empty()) for (int k = 0; k < 2; k++) { int w = 0, h = 0; gFichaTex[k] = gfx::loadDynamic(ruta + (k ? "controles_txt.png" : "controles.png"), w, h); if (gFichaTex[k] == -1) gFichaTex[k] = 0; }
         logf("[mandos] ficha de controles: %s%c", gFichaTex[0] && gFichaTex[1] ? "la de la Vita" : "la del juego", 10);
     }
     gFichaTipo = tipo == 2;
+    if (gMomoG && momoMandosOn()) gFichaFrame = gMomoG->frame;
     return gFichaVer = gFichaTex[0] && gFichaTex[1];
 }
-// Sin ficha propia, el juego dibuja "LB cambiar, RB arco, B esquivar" (tipo 1) o "LB cambiar, RB esquivar, B arco" (tipo 2): mientras la
-// dibuja, esos iconos son los botones de momoMandos. tipo 0 = dejarlos como estaban.
+// Sin ficha propia, el juego dibuja A saltar, X golpear, Y usar, LB cambiar y "RB arco, B esquivar" (tipo 1) o "RB esquivar, B arco"
+// (tipo 2): mientras la dibuja, cada icono es el boton de esa accion. tipo 0 = dejarlos como estaban.
 void fichaIconos(int tipo) {
-    if (!gMomoG || !momoMandosOn()) return;
-    static std::vector<std::pair<int, decltype(gMomoG->sprites[0].frames)>> antes;
-    for (auto& a : antes) gMomoG->sprites[a.first].frames = a.second;
-    antes.clear();
-    if (!tipo) return;
-    static std::vector<int> ids = [] { std::vector<int> v; for (size_t i = 0; i < gMomoG->d.sprites.size(); i++) if (gMomoG->d.sprites[i].name == "s360_1Keys" || gMomoG->d.sprites[i].name == "s360_2Keys") v.push_back((int)i); return v; }();
-    for (int k : ids) {
-        auto& f = gMomoG->sprites[k].frames; if (f.size() < 10) continue;
-        antes.push_back({k, f});
-        if (tipo == 1) std::swap(f[4], f[5]); else std::swap(f[5], f[7]);
+    if (!gMomoG || !momoMandosOn() || gBotones.size() < 10) return;
+    const int* m = gMods.mando[tipo == 2];
+    auto f = gBotones;
+    if (tipo) {
+        const struct { int foto, accion; } kF[6] = {{1, A_SALTAR}, {2, A_GOLPEAR}, {3, A_USAR}, {5, A_CAMBIAR}, {7, tipo == 1 ? A_ARCO : A_ESQUIVAR}, {4, tipo == 1 ? A_ESQUIVAR : A_ARCO}};
+        for (auto& k : kF) f[k.foto] = gBotones[kBotonSony[m[k.accion]]];
     }
+    for (size_t i = 0; i < gMomoG->d.sprites.size(); i++) if ((gMomoG->d.sprites[i].name == "s360_1Keys" || gMomoG->d.sprites[i].name == "s360_2Keys") && gMomoG->sprites[i].frames.size() == f.size()) gMomoG->sprites[i].frames = f;
 }
 
 } // namespace vs

@@ -136,6 +136,9 @@ salas cargadas.
 | Triángulo / Círculo | Usar objeto / cambiar de objeto | Usar objeto / arco |
 | SELECT / START | Mapa / menú | Mapa / menú |
 
+Saltar, golpear, arco, esquivar, usar objeto y cambiar de objeto se pueden poner en el botón que quieras: △ en la pantalla de
+controles, o *Settings → Customize keys*. Los carteles del juego muestran el botón elegido.
+
 SELECT + L + R abre el menú TRUCOS.
 
 ### Créditos
