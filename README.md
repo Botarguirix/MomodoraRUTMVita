@@ -139,7 +139,8 @@ salas cargadas.
 Saltar, golpear, arco, esquivar, usar objeto y cambiar de objeto se pueden poner en el botón que quieras: △ en la pantalla de
 controles, o *Settings → Customize keys*. Los carteles del juego muestran el botón elegido.
 
-**Logros:** los 9 del juego, guardados en la consola (`save/logros.ini`). Se ven en el menú de pausa, en la pestaña del trofeo.
+**Logros:** los 9 del juego, guardados en la consola (`save/logros.ini`). Se ven en el menú de pausa, en la pestaña del trofeo. Iconos de Steam, opcional:
+`python tools/logros_iconos.py` antes de copiar los datos.
 
 SELECT + L + R abre el menú TRUCOS.
 
