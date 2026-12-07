@@ -10,8 +10,8 @@ Port nativo para PS Vita de *Momodora: Reverie Under the Moonlight* (GameMaker S
 propio (el de [ValdisStoryVita](https://github.com/Botarguirix/ValdisStoryVita)) y la lógica del juego se obtiene en el PC de cada
 usuario a partir de **su propia copia** de Steam ("ruta mixta": ver [docs/RUTA_MIXTA.md](docs/RUTA_MIXTA.md)).
 
-**Versión 0.5** · Title ID `MOMO00003` · Estado: en desarrollo. Arranca y se juega en la Vita; el bosque va a 60 fps
-(medido a 444 MHz); se están recorriendo todas las salas buscando fallos. Los releases son solo de código: no llevan VPK.
+**Versión 0.5** · Title ID `MOMO00003` · Estado: en desarrollo. Arranca y se juega en la Vita; la mayoría de las
+salas va a 60 fps (medido a 444 MHz); las más cargadas bajan de ahí. Los releases son solo de código: no llevan VPK.
 
 ### 🤖 Proyecto 100 % "vibecoded"
 
@@ -34,20 +34,109 @@ Herramienta: Claude Code.
 - *Momodora* es propiedad de su autor (rdein / Bombservice) y su editora. Proyecto de fans sin ánimo de lucro, sin relación con
   ellos, con Steam ni con Sony.
 
-### Versión de Steam necesaria
+### Instalación
 
-| Juego | App ID | Build | Archivo usado | SHA-256 |
-|---|---|---|---|---|
-| Momodora: Reverie Under the Moonlight (Steam) | 428550 | 7613706 | `MomodoraRUtM.app/Contents/MacOS/MomodoraRUtM` (depot de Mac 428553, 22 488 976 bytes) | `5c61dd3c19ff65908dbba87c54c04c5eb945f311e377588383e760899c09c4c9` |
+No hay VPK para descargar: lleva código derivado del juego, así que **cada uno genera el suyo en su PC** con su copia de Steam.
+La primera vez se tarda una hora o más, casi todo en descargas y compilación.
 
-```powershell
-Get-FileHash "<ruta de Steam>\steamapps\content\app_428550\depot_428553\MomodoraRUtM.app\Contents\MacOS\MomodoraRUtM" -Algorithm SHA256
+#### 1. Qué necesitas
+
+| Dónde | Qué |
+|---|---|
+| PS Vita | HENkaku o h-encore, VitaShell y «Unsafe homebrew» activado en Ajustes HENkaku; unos 120 MB libres en `ux0:` |
+| PS Vita | `ur0:data/libshacccg.suprx` (compilador de shaders), extraído en la propia consola con **ShaRKBR33D**. Sin él no arranca |
+| PS Vita (recomendado) | PSVshell a 444 MHz y los plugins DMR (memoria extra) y CapUnlocker: es como se prueba. Sin ellos no está probado |
+| PC | Windows con [MSYS2](https://www.msys2.org) (terminal **UCRT64**) y [VitaSDK](https://vitasdk.org) con todos sus paquetes (`vdpm`, `./install-all.sh`) |
+| Steam | El juego comprado en tu cuenta |
+
+Todos los comandos van en la terminal **MSYS2 UCRT64**. Paquetes:
+
+```bash
+pacman -S --needed git mingw-w64-ucrt-x86_64-{gcc,binutils,cmake,ninja,python,zlib}
+export VITASDK=/c/vitasdk PATH=/c/vitasdk/bin:$PATH    # la carpeta donde tengas VitaSDK
 ```
 
-### Compilar
+#### 2. Descargar la versión de Mac desde tu Steam
 
-Requisitos: VitaSDK, CMake + Ninja, MSYS2 (UCRT64) para la versión de PC y Python 3. La lógica del juego se genera desde tu
-copia con las herramientas de `tools/mixta/` (pasos en [docs/RUTA_MIXTA.md](docs/RUTA_MIXTA.md)).
+Hace falta aunque uses Windows: de su ejecutable sale la lógica. Abre `steam://open/console` (Win + R) y escribe en la consola de Steam:
+
+```
+download_depot 428550 428553
+```
+
+Queda en `<carpeta de Steam>/steamapps/content/app_428550/depot_428553/`. Comprueba que es la versión correcta:
+
+```bash
+MAC="/c/Program Files (x86)/Steam/steamapps/content/app_428550/depot_428553/MomodoraRUtM.app/Contents"
+sha256sum "$MAC/MacOS/MomodoraRUtM"    # 5c61dd3c19ff65908dbba87c54c04c5eb945f311e377588383e760899c09c4c9
+```
+
+| Juego | App ID | Build | Archivo usado |
+|---|---|---|---|
+| Momodora: Reverie Under the Moonlight (Steam) | 428550 | 7613706 | `MomodoraRUtM` (depot de Mac 428553, 22 488 976 bytes) |
+
+#### 3. Generar la lógica y compilar el VPK
+
+```bash
+git clone https://github.com/Botarguirix/MomodoraRUTMVita.git && cd MomodoraRUTMVita
+python tools/mixta/generar_logica.py "$MAC/MacOS/MomodoraRUtM"
+cmake -S runner -B build/vita -G Ninja -DCMAKE_TOOLCHAIN_FILE="$(cygpath -m "$VITASDK")/share/vita.toolchain.cmake"
+cmake --build build/vita
+```
+
+La última orden tarda unos 15 minutos o más. El resultado es `build/vita/vsvita.vpk`.
+
+#### 4. Convertir los datos del juego
+
+```bash
+cmake -S runner -B build/herramientas -G Ninja -DVS_TOOLS_ONLY=ON && cmake --build build/herramientas
+D=work/para_la_vita/data/momodora; mkdir -p $D/game
+./build/herramientas/vsconv.exe all "$MAC/Resources/game.ios" "$MAC/Resources" $D
+python tools/mixta/exportar_shaders.py "$MAC/Resources/game.ios" $D/vsdata
+cp "$MAC/MacOS/MomodoraRUtM" $D/
+cp -r "$MAC/Resources/"{game.ini,language,music,scripts} $D/game/
+```
+
+#### 5. Pasarlo a la Vita
+
+1. Conecta la Vita con VitaShell (SELECT: USB o FTP).
+2. Copia la carpeta `work/para_la_vita/data` a la raíz de `ux0:` (combinar carpetas).
+3. Copia `build/vita/vsvita.vpk` a la Vita e instálalo desde VitaShell.
+4. Abre **Momodora RUtM**. El arranque puede tardar cerca de un minuto.
+
+Tiene que quedar así:
+
+```
+ux0:data/momodora/MomodoraRUtM
+ux0:data/momodora/vsdata/   game.vsd, paths.bin, vdx4.ok, shaders/, snd/, tex/
+ux0:data/momodora/game/     game.ini, language/, music/, scripts/
+ux0:data/momodora/save/     partidas y registro (se crea sola)
+```
+
+**Actualizar:** `git pull`, repite `cmake --build build/vita` e instala el VPK encima. Las partidas están en
+`ux0:data/momodora/save/` y no se tocan; aun así, haz una copia antes.
+
+| Problema | Solución |
+|---|---|
+| «No se encuentran los datos de Momodora» | Falta `ux0:data/momodora/vsdata/` (pasos 4 y 5) |
+| «Falta el ejecutable de Mac» | Falta `ux0:data/momodora/MomodoraRUtM` |
+| Se cierra al abrir o la pantalla queda negra | Revisa `ur0:data/libshacccg.suprx` y «Unsafe homebrew» |
+| Los textos salen en blanco | Falta `ux0:data/momodora/game/language/` |
+
+**Diferencia con las medidas de este README:** los fps se miden con atajos nativos que reescriben eventos del juego
+(`runner/src/atajos_juego.inc`). Son código derivado y no se publican. Sin ellos el juego compila igual, pero irá más lento en las
+salas cargadas.
+
+### Controles
+
+| Botón | Mando | Mando (alt.) |
+|---|---|---|
+| Cruz / Cuadrado | Saltar / golpear | Saltar / golpear |
+| L / R | Esquivar / arco | Esquivar / cambiar de objeto |
+| Triángulo / Círculo | Usar objeto / cambiar de objeto | Usar objeto / arco |
+| SELECT / START | Mapa / menú | Mapa / menú |
+
+SELECT + L + R abre el menú TRUCOS.
 
 ### Créditos
 
@@ -73,3 +162,36 @@ Claude Code); the user directs and tests on real hardware.
 **Legal:** this project does not support piracy. You need your own legal Steam copy (App ID 428550, build 7613706, Mac depot
 file SHA-256 above). This repository contains no game files, no translated game code and no rewritten game events; those are
 generated locally for personal use only. Fan project, not affiliated with the developer, publisher, Steam or Sony.
+
+### Installation
+
+There is no VPK to download: it contains code derived from the game, so **you build your own** from your Steam copy.
+
+1. **Vita:** HENkaku/h-encore, VitaShell, "Unsafe homebrew" enabled, ~120 MB free on `ux0:`, and `ur0:data/libshacccg.suprx`
+   (extract it on the console with ShaRKBR33D). Recommended: PSVshell at 444 MHz, DMR and CapUnlocker (untested without them).
+2. **PC:** Windows, MSYS2 (UCRT64 terminal) and VitaSDK with all its packages (`vdpm`, `./install-all.sh`).
+3. **Game:** open `steam://open/console` and run `download_depot 428550 428553` (the Mac version, needed even on Windows).
+4. In the MSYS2 UCRT64 terminal:
+
+```bash
+pacman -S --needed git mingw-w64-ucrt-x86_64-{gcc,binutils,cmake,ninja,python,zlib}
+export VITASDK=/c/vitasdk PATH=/c/vitasdk/bin:$PATH
+MAC="/c/Program Files (x86)/Steam/steamapps/content/app_428550/depot_428553/MomodoraRUtM.app/Contents"
+git clone https://github.com/Botarguirix/MomodoraRUTMVita.git && cd MomodoraRUTMVita
+# game logic + VPK (about 15 minutes or more) -> build/vita/vsvita.vpk
+python tools/mixta/generar_logica.py "$MAC/MacOS/MomodoraRUtM"
+cmake -S runner -B build/vita -G Ninja -DCMAKE_TOOLCHAIN_FILE="$(cygpath -m "$VITASDK")/share/vita.toolchain.cmake"
+cmake --build build/vita
+# game data -> work/para_la_vita/data
+cmake -S runner -B build/herramientas -G Ninja -DVS_TOOLS_ONLY=ON && cmake --build build/herramientas
+D=work/para_la_vita/data/momodora; mkdir -p $D/game
+./build/herramientas/vsconv.exe all "$MAC/Resources/game.ios" "$MAC/Resources" $D
+python tools/mixta/exportar_shaders.py "$MAC/Resources/game.ios" $D/vsdata
+cp "$MAC/MacOS/MomodoraRUtM" $D/
+cp -r "$MAC/Resources/"{game.ini,language,music,scripts} $D/game/
+```
+
+5. With VitaShell, copy `work/para_la_vita/data` to the root of `ux0:` (merge folders), then install `vsvita.vpk`.
+
+The frame rates quoted here use native shortcuts that rewrite game events; those are derived code and are not published, so your
+build will be slower in busy rooms.
