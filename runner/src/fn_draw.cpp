@@ -54,6 +54,28 @@ static void frameQuadCS(const SFrame& f, double ox, double oy, double x, double 
 }
 
 int gBarraSpr = -1; bool gBarraLogros = false; void momoBarraLogros(Game& g, double x, double y, bool elegida);   // logros.cpp
+// Esquina mas lejana del origen en cualquier frame (sin escala): circulo que contiene el sprite con cualquier giro
+double spriteRadio(const Game& g, int spr) {
+    struct R { const void* p = nullptr; size_t n = 0; double r = 0; }; static std::vector<R> t;
+    const RSprite& s = g.sprites[spr];
+    if ((size_t)spr >= t.size()) t.resize(g.sprites.size());
+    R& k = t[spr];
+    if (k.p != s.frames.data() || k.n != s.frames.size()) {
+        k.p = s.frames.data(); k.n = s.frames.size(); k.r = 0;
+        for (auto& f : s.frames) { double lx = (double)f.tx - s.ox, ly = (double)f.ty - s.oy;
+            k.r = std::max(k.r, std::hypot(std::max(std::fabs(lx), std::fabs(lx + f.sw)), std::max(std::fabs(ly), std::fabs(ly + f.sh)))); }
+    }
+    return k.r;
+}
+// Sprite entero fuera de lo que ve la camara: no pinta nada, asi que se ahorra girarlo y mandarlo (VS_SINRECORTE para comparar)
+static bool fueraDeCamara(const Game& g, int spr, double x, double y, double xs, double ys, double alpha) {
+    static const bool sin = std::getenv("VS_SINRECORTE") != nullptr; double c[4];
+    if (sin) return false;
+    if (gfx::sinEfecto((float)alpha)) return true;   // invisible (p. ej. los ~150 oMiniFridaScanner de rmCastle29)
+    if (gfx::hudGet().on || !gfx::cameraRect(c)) return false;
+    double R = spriteRadio(g, spr) * std::max(std::fabs(xs), std::fabs(ys)) + 2.0;
+    return x + R < c[0] || x - R > c[2] || y + R < c[1] || y - R > c[3];
+}
 void Game::drawSpriteFrame(int spr, double sub, double x, double y, double xs, double ys, double rot, uint32_t col, double alpha) {
     if (spr < 0 || spr >= (int)sprites.size()) return;
     const RSprite& s = sprites[spr];
@@ -64,8 +86,18 @@ void Game::drawSpriteFrame(int spr, double sub, double x, double y, double xs, d
         if (fi < 5) x = 169 + 20 * (fi == 4 ? 5 : fi); else if (fi == 5 && x > 200) return;   // con la pestana nueva el juego resalta su "icono 5", que es una flecha
         else if (fi == 5) momoBarraLogros(*this, 249, y, gBarraLogros);
     }
+    if (fueraDeCamara(*this, spr, x, y, xs, ys, alpha)) return;
     uint32_t c[4] = {col, col, col, col};
     frameQuad(s.frames[fi], s.ox, s.oy, x, y, xs, ys, rot, c, alpha);
+}
+
+// drawSpriteFrame con seno y coseno en float (adornos que giran: cientos por frame; en la Vita los de double cuestan ~1 us cada uno)
+void drawSpriteFrameRapido(Game& g, int spr, double sub, double x, double y, double xs, double ys, double rot, uint32_t col, double alpha) {
+    if (spr < 0 || spr >= (int)g.sprites.size()) return;
+    const RSprite& s = g.sprites[spr]; if (s.frames.empty()) return;
+    int n = (int)s.frames.size(), fi = (int)std::floor(sub) % n; if (fi < 0) fi += n;
+    float a = (float)(rot * M_PI / 180.0); uint32_t c[4] = {col, col, col, col};
+    frameQuadCS(s.frames[fi], s.ox, s.oy, x, y, xs, ys, std::cos(a), std::sin(a), c, alpha);
 }
 
 // el mismo sprite con varias escalas (xys: n pares): como n llamadas a drawSpriteFrame, con el seno y el coseno una sola vez

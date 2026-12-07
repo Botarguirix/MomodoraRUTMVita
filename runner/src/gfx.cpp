@@ -790,6 +790,9 @@ static void markState() {
     gStateDirty = gWantEq != gBlendEq || gWantSrc != gBlendSrc || gWantDst != gBlendDst || gWantLinear != gLinear || gWantRepeat != gRepeat;
     if (gStateEager) syncState();
 }
+bool sinEfecto(float alpha) {
+    return alpha < 0.0019f && gProg < 0 && gWantEq == 0 && gWantSrc == GL_SRC_ALPHA && (gWantDst == GL_ONE || gWantDst == GL_ONE_MINUS_SRC_ALPHA);   // 0,0019 < 0,5/255: alfa 0 en el vertice
+}
 static void setBlendState(int eq, GLenum src, GLenum dst) { gWantEq = eq; gWantSrc = (int)src; gWantDst = (int)dst; markState(); }
 void setBlend(int mode) {
     switch (mode) {

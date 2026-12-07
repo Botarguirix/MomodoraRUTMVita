@@ -1386,14 +1386,17 @@ void Game::step() {
     // alarmas
     // como HandleAlarm de GMS 1.4: por numero de alarma; temporizador entero: si >= 0 se resta 1 y si queda en 0 se dispara
     // (se queda en 0; el paso siguiente pasa a -1). Solo cuentan las instancias cuyo objeto tiene ese evento de alarma.
-    for (int a = 0; a < 12; a++)
-        for (size_t k = 0; k < list.size(); k++) {
-            if (!((mascara(objs[k]) >> a) & 1)) continue;
-            Instance* i = list[k];
+    { static std::vector<std::pair<uint16_t, Instance*>> conAl; conAl.clear(); uint16_t alTodas = 0;   // una sola pasada por todas
+    for (size_t k = 0; k < list.size(); k++) if (uint16_t m = mascara(objs[k])) { conAl.push_back({m, list[k]}); alTodas |= m; }
+    for (int a = 0; a < 12; a++) if ((alTodas >> a) & 1)
+        for (auto& ca : conAl) {
+            if (!((ca.first >> a) & 1)) continue;
+            Instance* i = ca.second;
             if (!i->alive || i->alarm[a] < 0 || findEvent(i->obj, EV_ALARM, a).code < 0) continue;
             i->alarm[a] -= 1;
             if (i->alarm[a] == 0) fireEvent(i, EV_ALARM, a);
         }
+    }
     phase(1);
     CORTE();
     // teclado
@@ -1411,7 +1414,15 @@ void Game::step() {
     }
     phase(2);
     CORTE();
-    for (size_t k = 0; k < list.size(); k++) if (tiene(k, EV_STEP, STEP_NORMAL)) fireEvent(list[k], EV_STEP, STEP_NORMAL);
+    for (size_t k = 0; k < list.size(); k++) if (tiene(k, EV_STEP, STEP_NORMAL)) {
+        if (!k || objs[k] != objs[k - 1]) if (auto f = gPasoLote(objs[k])) {   // adornos: sin el coste de lanzar cada evento
+            size_t e = k; while (e < list.size() && objs[e] == objs[k]) e++;
+            for (; k < e; k++) { if (k + 4 < e) __builtin_prefetch(&list[k + 4]->x);
+                Instance* i = list[k]; if (i->alive && i->active && !eventBlocked(i, EV_STEP) && !f(i)) fireEvent(i, EV_STEP, STEP_NORMAL); }
+            k--; continue;
+        }
+        fireEvent(list[k], EV_STEP, STEP_NORMAL);
+    }
     phase(3);
     CORTE();
     // movimiento (GMS 1.4: primero el path y su evento de fin, luego hspeed/vspeed)
@@ -1443,6 +1454,29 @@ void Game::step() {
         Instance* i = list[k];
         if (!i->alive) continue;
         for (int target : collisionPairs[i->obj]) {
+            {   // Pocos objetivos (la hierba contra Kaho, ~640 pruebas por frame): el mismo descarte por distancia de test(), sin copiar la lista
+                static const bool sin = std::getenv("VS_SINDESCARTE") != nullptr;
+                const auto& lo = instancesOf(target); if (lo.empty()) continue;
+                int mi; const int ns = (int)sprites.size();
+                if (!sin && lo.size() <= 32 && (mi = maskOf(i)) >= 0 && mi < ns) {
+                    // posicion y radio de cada objetivo, seguidos en memoria; valen mientras no cambie la geometria ni las listas
+                    struct Obj { float x, y, R; Instance* o; }; struct Tab { uint64_t ep = ~0ull; long reb = -1; int sig = -1; size_t n = 0; bool ok = false; Obj v[32]; };
+                    static std::unordered_map<int, Tab> tabs; static Tab* ult = nullptr; static int ultT = -1; static Tab* ant = nullptr; static int antT = -1;
+                    if (ultT != target) { std::swap(ult, ant); std::swap(ultT, antT); if (ultT != target) { ult = &tabs[target]; ultT = target; } }
+                    Tab& t = *ult;
+                    if (t.ep != gGeomEpoch || t.reb != (long)gByObjRebuilds || t.sig != nextId || t.n != lo.size()) {
+                        t.ep = gGeomEpoch; t.reb = (long)gByObjRebuilds; t.sig = nextId; t.n = lo.size(); t.ok = true;
+                        for (size_t q = 0; q < t.n; q++) { Instance* o = lo[q]; int mo = maskOf(o); if (mo < 0 || mo >= ns) { t.ok = false; break; }
+                            t.v[q] = {o->x, o->y, sprites[mo].ext * std::max(std::abs(o->xscale), std::abs(o->yscale)) + 0.5f, o}; }
+                    }
+                    if (t.ok) {
+                        const float R0 = sprites[mi].ext * std::max(std::abs(i->xscale), std::abs(i->yscale)) + 0.5f, ix = i->x, iy = i->y; bool cerca = false;
+                        for (size_t q = 0; q < t.n; q++) { const Obj& o = t.v[q]; float R = R0 + o.R;
+                            if (o.o != i && !(std::abs(o.x - ix) > R || std::abs(o.y - iy) > R)) { cerca = true; break; } }
+                        if (!cerca) continue;
+                    }
+                }
+            }
             // solo las instancias del objeto objetivo (antes se probaba contra TODAS las de la sala)
             collTmp = instancesOf(target);
             double il, it, ir, ib; bool haveBB = false;

@@ -26,6 +26,8 @@ enum { OTHER_OUTSIDE = 0, OTHER_BOUNDARY = 1, OTHER_GAMESTART = 2, OTHER_GAMEEND
 
 extern bool gDrawProf;   // perfilador de dibujo por partes (fn_draw.cpp)
 extern double gDPframe[12];   // fases del dibujo del ultimo frame (con gDrawProf)
+struct Instance;
+int (*gPasoLote(int obj))(Instance*);   // yyc.cpp: Step nativo directo de un objeto con cientos de instancias (nullptr: lo normal)
 struct Instance {
     int id = 0, obj = -1;
     bool alive = true;      // false = destruida (pendiente de borrar)
@@ -40,6 +42,7 @@ struct Instance {
     float depth = 0;
     bool visible = true, solid = false, persistent = false;
     bool wasOutside = false;
+    uint32_t yyPend = 0;    // Momodora: pasos pendientes de un adorno que no se ve (gPasoLote)
     double alarm[12];
     // paths (GMS 1.4, CInstance: todo float). path_index -1 = sin path; path_xstart/ystart: origen del path (no son variables del juego)
     int path_index = -1, path_endaction = 0;

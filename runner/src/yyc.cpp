@@ -928,10 +928,12 @@ bool yycGlobalGet(int slot, double& v) {
 }
 bool yycGlobalSet(int slot, double v) { if (!gGlobalBlk || slot < 0) return false; rsetReal(varRef(gGlobalBlk, (uint32_t)slot), v); return true; }
 struct AtajoDef { const char* name; NativeFn f; int obj; const char* objName; };
+double spriteRadio(const Game& g, int spr); void drawSpriteFrameRapido(Game& g, int spr, double sub, double x, double y, double xs, double ys, double rot, uint32_t col, double alpha); void geomTouchObj(int obj); extern uint64_t gGeomEpoch;   // fn_draw.cpp, runtime.cpp
 #if __has_include("atajos_juego.inc")
 #include "atajos_juego.inc"   // atajos de eventos del juego: derivado del juego, solo uso personal (no esta en el repositorio)
 #else
 static const AtajoDef* const kAtajosJuego = nullptr; static const int kNumAtajosJuego = 0; static void initAtajosJuego() {}
+int (*gPasoLote(int))(Instance*) { return nullptr; }
 #endif
 static void initNative() {
     gNative.assign(XL_N, nullptr);
@@ -976,7 +978,11 @@ Value yycCall(Game&, int fn, Ctx& ctx, Value* args, int argc) {
             logf("%s%c", o.c_str(), 10); }
     }
     if (gFnKind[fn] == 's') return runScriptFn(fn, ctx.self, ctx.other, args, argc);
-    if ((size_t)fn < gNative.size() && gNative[fn] && gNative[fn](ctx.self, ctx.other)) return Value();
+    if ((size_t)fn < gNative.size() && gNative[fn]) {
+        double t0 = gYycPerf ? nowUs() : 0; bool hecho = gNative[fn](ctx.self, ctx.other);
+        if (hecho && gYycPerf) { double dt = nowUs() - t0; gPfEvent += dt; auto& e = gPfEvFn[fn]; e.first += dt; e.second++; }   // los atajos tambien salen en el perfil
+        if (hecho) return Value();
+    }
     gCtx.push_back({ctx.self, ctx.other});
     uint32_t a[2] = {guestOf(ctx.self), guestOf(ctx.other ? ctx.other : ctx.self)};
     runFn(fn, a, 2);

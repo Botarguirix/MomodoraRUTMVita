@@ -1,6 +1,6 @@
 # Momodora: Reverie Under the Moonlight PSVITA — Roadmap (lo que falta)
 
-Actualizado: 2026-12-06 (jefes: ver «Jefes y gatos» en «Estado y siguientes pasos (03-12-2026, noche)»). Antes, 2026-12-03. Antes, 2026-11-30 (día 1: viabilidad; dos pruebas de traducción ✅ en la Vita; coste por frame medido: traducir todo daría ~14 fps;
+Actualizado: 2026-12-07 (salas lentas). Antes, 2026-12-06 (jefes: ver «Jefes y gatos» en «Estado y siguientes pasos (03-12-2026, noche)»). Antes, 2026-12-03. Antes, 2026-11-30 (día 1: viabilidad; dos pruebas de traducción ✅ en la Vita; coste por frame medido: traducir todo daría ~14 fps;
 la build de Mac trae nombres; **ruta mixta (motor de Valdis + lógica traducida) probada en PC con éxito**; decisión pendiente del usuario)
 
 Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendiente · 🔶 avanzado, pero queda algo · ⚠️ estimación sin medir · ❌ descartado (ruta 1) · ➡️ sustituido por las fases F1–F6
@@ -15,6 +15,17 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
    traducidas desde el ejecutable de **Mac**, que conserva todos los nombres. Lógica ~2 % del frame → CPU estimada ⚠️ 2–6 ms + motor.
    Prueba mínima en PC: 2 eventos sobre una capa YYC en C, **26/26 comprobaciones idénticas**; 99,9 % de las funciones traducibles.
    Detalle: [RUTA_MIXTA.md](RUTA_MIXTA.md). Cifras de la ruta 1: [VIABILIDAD.md](VIABILIDAD.md).
+
+## Salas lentas (07-12-2026)
+
+Vita, recorrido sin perfilador, frames perdidos (antes: 300 frames; ahora: 900): `rmCastle29` 50,5 → 0 %, `rmWinterForest02` 6,0 → 0 %,
+`rmWinterForest03` 18,6 → 2,0 %, `rmWinterForest04` 49,8 → 9,0 % (CPU media 17,2 → 14,5 ms; es la mas cargada: 640 adornos de hierba).
+- Motor: los sprites y circulos enteros fuera de la camara o con alfa 0 no se dibujan (`VS_SINRECORTE` para comparar), descarte rapido de
+  choques contra pocos objetivos (`VS_SINDESCARTE`), una sola pasada de alarmas, y Step directo de los adornos (`gPasoLote`).
+- Atajos (fuera del repositorio): la hierba a mas de 96 px de la vista solo cuenta pasos (`VS_HIERBATODA`: toda), lamparas, luces y `oMiniFridaScanner`.
+- PC: huellas identicas a la logica sin atajos en 7 salas con Kaho al azar (hierba entera, efectos originales); con el recorte de hierba, capturas
+  identicas. Moka y Lubella, sin cambios.
+- Pendiente: en `rmWinterForest04` la fase de choques media ~2,1 ms antes de la ultima mejora, que apenas bajo la media; falta repetir el perfil.
 
 ## Estado y siguientes pasos (03-12-2026, noche: lo que reportó el usuario jugando)
 

@@ -510,6 +510,10 @@ VS_FN(draw_circle) {
     // relleno: los N triangulos en una sola llamada (antes un quad por triangulo, con uno degenerado: mismos triangulos y en el mismo
     // orden, los mismos pixeles, la mitad de vertices). Con el HUD reducido, por piezas como antes (el ancla se calcula por pieza).
     if (!outline && !gfx::hudGet().on) {
+        {   // entero fuera de lo que se ve (luces lejanas sobre la superficie de oscuridad): no pinta nada
+            static const bool sin = std::getenv("VS_SINRECORTE") != nullptr; double q[4], R = std::fabs(r) + 2;
+            if (!sin && gfx::cameraRect(q) && (x + R < q[0] || x - R > q[2] || y + R < q[1] || y - R > q[3])) return Value();
+        }
         float xy[N * 6]; uint32_t cc[N * 3]; float al[N * 3]; float fx = (float)x, fy = (float)y, fa = (float)g.drawAlpha;
         for (int k = 0; k < N; k++) {
             float* p = xy + k * 6;
