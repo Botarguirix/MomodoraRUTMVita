@@ -324,8 +324,10 @@ static void splitLines(const RFont& f, const std::string& in, double maxW, std::
 const std::string* langDrawAlias(const std::string& s);   // lang.cpp
 const std::string* logroMenuAlias(const std::string& s);  // logros.cpp: "Full Screen" -> logros (en ingles)
 std::string gMaxTextSwap;
+extern bool gMomoDraw;
 void Game::drawText(double x, double y, const std::string& s0, double xs, double ys, double ang, uint32_t c1, uint32_t c2, uint32_t c3, uint32_t c4, double alpha, double sep, double w) {
     if (fontCur < 0 || fontCur >= (int)gFonts.size()) return;
+    if (static const char* tl = std::getenv("VS_TEXTLOG"); tl && frame == std::atoi(tl)) logf("[texto] '%s' x=%.3f y=%.3f esc=%.3f,%.3f ang=%.1f h=%d v=%d fuente=%d destino=%d alfa=%.2f color=%06x lineH=%.1f%c", s0.c_str(), x, y, xs, ys, ang, drawHalign, drawValign, fontCur, gfx::surfaceTarget(), alpha, c1, gFonts[fontCur].lineH, 10);   // pruebas (PC)
     // 9.9: tamano del texto (MODS). Letras mas pequenas con el mismo ancho de caja: menos lineas y cabe en el cuadro
     // (el ancho de ajuste w va en unidades sin escalar: se divide para que en pantalla siga midiendo lo mismo)
     if (gMods.tsize < 100) { double k = gMods.tsize / 100.0; xs *= k; ys *= k; if (w > 0) w /= k; }
@@ -339,7 +341,9 @@ void Game::drawText(double x, double y, const std::string& s0, double xs, double
     double lh = sep > 0 ? sep : f.lineH;
     double totalH = lh * lines.size();
     double maxW = 0; for (auto& l : lines) maxW = std::max(maxW, textLineWidth(f, l, 0, l.size()));
-    double yoff = drawValign == 1 ? -totalH / 2 : drawValign == 2 ? -totalH : 0;
+    // Momodora (GR_Text_Draw): las mitades son division ENTERA; con 7,5 las letras caian en medio pixel y perdian una fila o columna
+    auto mitad = [](double v) { return gMomoDraw ? std::trunc(v / 2) : v / 2; };
+    double yoff = drawValign == 1 ? -mitad(totalH) : drawValign == 2 ? -totalH : 0;
     double ca = 1, sa = 0;   // angulo 0 (lo normal): cos/sin exactos sin libm
     if (ang != 0) { double a = ang * M_PI / 180.0; ca = std::cos(a); sa = std::sin(a); }
     // HUD encogido: el texto entero va hacia el ancla que corresponde al CENTRO del bloque (no a su origen): asi un texto
@@ -398,7 +402,7 @@ void Game::drawText(double x, double y, const std::string& s0, double xs, double
     for (size_t li = 0; li < lines.size(); li++) {
         const std::string& l = lines[li];
         double lw = textLineWidth(f, l, 0, l.size());
-        double cx = drawHalign == 1 ? -lw / 2 : drawHalign == 2 ? -lw : 0;
+        double cx = drawHalign == 1 ? -mitad(lw) : drawHalign == 2 ? -lw : 0;
         double cy = yoff + li * lh;
         decodeUtf8(l, cps);
         for (uint32_t cp : cps) {
@@ -537,7 +541,14 @@ VS_FN(font_add_sprite_ext) {
             if (cps[k] < lo || cps[k] > hi) continue;
             const SFrame& fr = s.frames[k];
             RGlyph gl; gl.f = fr; gl.valid = fr.sw > 0 && fr.sh > 0;
-            if (f.prop) { gl.w = gl.valid ? fr.sw : f.spaceW; gl.offset = fr.tx; } else { gl.w = s.w; gl.offset = 0; }
+            if (f.prop) {
+                gl.w = gl.valid ? fr.sw : f.spaceW; gl.offset = fr.tx;
+                // el motor usa el ancho RECORTADO del fotograma: el espacio (fotograma vacio) mide 1 y no los 9 del sprite entero
+                if (spr < (int)g.d.sprites.size() && k < g.d.sprites[spr].frames.size()) {
+                    int tp = g.d.sprites[spr].frames[k];
+                    if (tp >= 0 && tp < (int)g.d.tpages.size() && g.d.tpages[tp].tw > 0) gl.w = g.d.tpages[tp].tw;
+                }
+            } else { gl.w = s.w; gl.offset = 0; }
             f.glyphs[cps[k] - lo] = gl;
             if (cps[k] == ' ') f.spaceW = gl.w;
         }
