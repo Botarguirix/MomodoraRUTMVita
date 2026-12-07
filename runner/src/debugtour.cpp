@@ -390,8 +390,8 @@ static void momoIconos(Game& g) {
     if (!sony || !tut || sony->frames.size() < 10 || tut->frames.size() < 9) return;
     const auto botones = sony->frames;
     auto tutorial = tut->frames;   // 6 arco, 7 esquivar
-    tutorial[6] = botones[5]; tutorial[7] = botones[7];
-    static const int kTec[8] = {0, 1, 5, 7, 2, 3, 4, 9};   // sPCKeys: mover, saltar, arco, esquivar, golpear, objeto, cambiar, menu
+    tutorial[6] = botones[7]; tutorial[7] = botones[5];
+    static const int kTec[8] = {0, 1, 7, 5, 2, 3, 4, 9};   // sPCKeys: mover, saltar, arco, esquivar, golpear, objeto, cambiar, menu
     int n = 0;
     for (const char* s : {"s360_1Keys", "s360_2Keys"}) if (auto* p = spr(s); p && p->frames.size() == botones.size()) { p->frames = botones; n++; }
     for (const char* s : {"sTutorialPC", "sTutorial360_1", "sTutorial360_2"}) if (auto* p = spr(s); p && p->frames.size() == tutorial.size()) { p->frames = tutorial; n++; }
@@ -399,7 +399,7 @@ static void momoIconos(Game& g) {
     if (auto* p = spr("sPCKeys"); p && p->frames.size() == 8) { for (int k = 0; k < 8; k++) p->frames[k] = botones[kTec[k]]; n++; }
     logf("[mandos] iconos de PlayStation en %d sprites%c", n, 10);
 }
-// Momodora: mandos elegidos por el usuario (06-12): L arco, R esquivar, circulo cambiar de objeto (cruz saltar, cuadrado golpear,
+// Momodora: mandos elegidos por el usuario (06-12): L esquivar, R arco, circulo cambiar de objeto (cruz saltar, cuadrado golpear,
 // triangulo usar objeto, SELECT mapa y START menu ya eran asi). Se cambia el boton de cada accion en las globales del juego y no el
 // mando, para que circulo siga siendo "cancelar" en los menus. Vale para cualquier perfil de mando del juego (la Vita arranca con
 // otros valores que el PC); las teclas tienen sus propias globales y no se tocan.
@@ -434,7 +434,7 @@ static void momoMandos(Game& g) {
     const int tipo = momoTipo(); if (!tipo) return;
     static bool iconos = false; if (!iconos) { iconos = true; momoIconos(g); }
     enum { A = 32769, B, X, Y, LB, RB, LT, RT, SEL, START };   // gp_face1...; LT y RT: L y R de la Vita (main_vita.cpp)
-    const struct { int casilla, boton; } kM[] = {{32, A}, {34, RT}, {42, X}, {44, tipo == 3 ? B : LT}, {38, Y}, {40, tipo == 3 ? LT : B}, {36, SEL}, {17, START}, {66, LB}};   // tipo 3: el alternativo del juego, con L y R
+    const struct { int casilla, boton; } kM[] = {{32, A}, {34, LT}, {42, X}, {44, tipo == 3 ? B : RT}, {38, Y}, {40, tipo == 3 ? RT : B}, {36, SEL}, {17, START}, {66, LB}};   // tipo 3: como el alternativo del juego, con esquivar en L
     std::string antes; bool cambia = false;
     for (auto& m : kM) {
         double v; if (!yycGlobalGet(m.casilla, v)) return;   // el juego aun no las ha puesto
@@ -442,7 +442,7 @@ static void momoMandos(Game& g) {
     }
     if (!cambia) return;
     for (auto& m : kM) yycGlobalSet(m.casilla, m.boton);
-    logf("[mandos] %s (antes:%s)%c", tipo == 3 ? "alternativo: L cambiar de objeto, R esquivar, circulo arco" : "L arco, R esquivar, circulo cambiar de objeto", antes.c_str(), 10);
+    logf("[mandos] %s (antes:%s)%c", tipo == 3 ? "alternativo: L esquivar, R cambiar de objeto, circulo arco" : "L esquivar, R arco, circulo cambiar de objeto", antes.c_str(), 10);
 }
 void debugTourBeforeStep(Game& g) {
     momoMandos(g);
@@ -693,7 +693,7 @@ void modsLoad() {
         else if (s == "icons") gMods.icons = std::max(0, std::min(1, v));
         else if (s == "touch") gMods.touch = std::max(0, std::min(2, v));
         else if (s == "hud") gMods.hud = std::max(50, std::min(100, v));
-        else if (s == "fog") gMods.fog = std::max(0, std::min(3, v));
+        else if (s == "barreras") gMods.fog = std::max(0, std::min(4, v));
         else if (s == "orbes") gMods.orbes = std::max(0, std::min(1, v));
         else if (s == "hojas") gMods.hojas = std::max(0, std::min(2, v));
     }
@@ -735,7 +735,7 @@ std::string label(Game& g, int k) {
             return "Ir a sala: < " + n + " >" + cnt;
         }
         case C_PERF: return "Mostrar rendimiento: " + onoff(gShowPerf);
-        case C_FOG: { const char* t[4] = {"Original", "Una pasada", "Ligeras", "Sólidas"}; return std::string("Barreras de jefe: < ") + t[gMods.fog] + " >"; }
+        case C_FOG: { const char* t[5] = {"Original", "Una pasada", "Ligeras", "Sólidas", "Mínimas"}; return std::string("Barreras de jefe: < ") + t[gMods.fog] + " >"; }
         case C_ORBES: return std::string("Orbes de jefe: < ") + (gMods.orbes ? "Agrupados" : "Original") + " >";
         case C_HOJAS: { const char* t[3] = {"Original", "Menos", "Mínimas"}; return std::string("Hojas al golpear: < ") + t[gMods.hojas] + " >"; }
         // 03-12 (pedido del usuario): probar fuentes al momento, la original se ve borrosa en la Vita. Se guarda en mods.ini
@@ -818,7 +818,7 @@ void activate(Game& g, int k, int dir) {   // dir 0 = X; -1/+1 = izquierda/derec
             say(gUnlockChars ? "Personajes desbloqueados y Boss Rush en el menú principal" : "Personajes y Boss Rush: como en la partida");
             break;
         case C_PERF: gShowPerf = !gShowPerf; setFlagFile("showperf", gShowPerf); break;
-        case C_FOG: gMods.fog = (gMods.fog + (dir ? dir : 1) + 4) % 4; modsSave(); break;
+        case C_FOG: gMods.fog = (gMods.fog + (dir ? dir : 1) + 5) % 5; modsSave(); break;
         case C_ORBES: gMods.orbes = 1 - gMods.orbes; modsSave(); break;
         case C_HOJAS: gMods.hojas = (gMods.hojas + (dir ? dir : 1) + 3) % 3; modsSave(); break;
         case C_FONT: gMods.font = (gMods.font + (dir ? dir : 1) + 5) % 5; modsSave(); break;   // atlas nuevo en el siguiente dibujo (altOn)
@@ -1082,14 +1082,20 @@ bool fichaControles(int tipo) {
     gFichaTipo = tipo == 2;
     return gFichaVer = gFichaTex[0] && gFichaTex[1];
 }
-// Sin ficha propia, la del mando dibuja "LB cambiar, RB arco, B esquivar": mientras la dibuja, esos iconos son los botones de momoMandos
-void fichaIconos(bool poner) {
-    if (!gMomoG) return;
-    static const int k = [] { for (size_t i = 0; i < gMomoG->d.sprites.size(); i++) if (gMomoG->d.sprites[i].name == "s360_1Keys") return (int)i; return -1; }();
-    if (!momoMandosOn() || k < 0 || gMomoG->sprites[k].frames.size() < 10) return;
-    auto& f = gMomoG->sprites[k].frames; static auto antes = f;
-    if (!poner) { f = antes; return; }
-    antes = f; f[5] = antes[4]; f[7] = antes[5]; f[4] = antes[7];
+// Sin ficha propia, el juego dibuja "LB cambiar, RB arco, B esquivar" (tipo 1) o "LB cambiar, RB esquivar, B arco" (tipo 2): mientras la
+// dibuja, esos iconos son los botones de momoMandos. tipo 0 = dejarlos como estaban.
+void fichaIconos(int tipo) {
+    if (!gMomoG || !momoMandosOn()) return;
+    static std::vector<std::pair<int, decltype(gMomoG->sprites[0].frames)>> antes;
+    for (auto& a : antes) gMomoG->sprites[a.first].frames = a.second;
+    antes.clear();
+    if (!tipo) return;
+    static std::vector<int> ids = [] { std::vector<int> v; for (size_t i = 0; i < gMomoG->d.sprites.size(); i++) if (gMomoG->d.sprites[i].name == "s360_1Keys" || gMomoG->d.sprites[i].name == "s360_2Keys") v.push_back((int)i); return v; }();
+    for (int k : ids) {
+        auto& f = gMomoG->sprites[k].frames; if (f.size() < 10) continue;
+        antes.push_back({k, f});
+        if (tipo == 1) std::swap(f[4], f[5]); else std::swap(f[5], f[7]);
+    }
 }
 
 } // namespace vs

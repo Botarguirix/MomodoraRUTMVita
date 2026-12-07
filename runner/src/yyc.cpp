@@ -814,10 +814,8 @@ SCRIPT_WRAP(15014)
 // en gHojasCte, que comprueba el atajo del juego; 0 = sin atajo) vale menos; al volver se deja como estaba.
 static uint32_t gHojasCte = 0;
 // Los tres scripts que dibujan la ficha de controles del juego (teclado, mando y mando alternativo): en su lugar, la de la Vita
-#define FICHA_WRAP(a, tipo) extern "C" void __real_F_##a(CPU* c); extern "C" void __wrap_F_##a(CPU* c) { if (fichaControles(tipo)) scriptVacio(c); else __real_F_##a(c); }
-FICHA_WRAP(39ccd, 0) FICHA_WRAP(3dc09, 2)
-extern "C" void __real_F_3cd83(CPU* c);
-extern "C" void __wrap_F_3cd83(CPU* c) { if (fichaControles(1)) scriptVacio(c); else { fichaIconos(true); __real_F_3cd83(c); fichaIconos(false); } }
+#define FICHA_WRAP(a, tipo) extern "C" void __real_F_##a(CPU* c); extern "C" void __wrap_F_##a(CPU* c) { if (fichaControles(tipo)) scriptVacio(c); else { fichaIconos(tipo); __real_F_##a(c); fichaIconos(0); } }
+FICHA_WRAP(39ccd, 0) FICHA_WRAP(3cd83, 1) FICHA_WRAP(3dc09, 2)
 // Los selectores de tipo de control usan una variable propia de su instancia: F_6aa7ad (dibujo de partida nueva), casilla 1060;
 // F_21a629 (dibujo de Ajustes), casilla 504. Se corrige antes de dibujar, asi el teclado no llega a verse.
 static void selectorMando(uint32_t self, uint32_t casilla) {
@@ -828,6 +826,27 @@ static void selectorMando(uint32_t self, uint32_t casilla) {
 }
 #define SELECTOR_WRAP(a, casilla) extern "C" void __real_F_##a(CPU* c); extern "C" void __wrap_F_##a(CPU* c) { selectorMando(LD32(c->r[4] + 4), casilla); __real_F_##a(c); }
 SELECTOR_WRAP(6aa7ad, 1060) SELECTOR_WRAP(21a629, 504)
+// F_6a86c6 (paso de partida nueva): el juego no deja volver desde su primera pantalla ("PLAYER INPUT", casilla 507), la del mando.
+// Cancelar ahi (F_2b150, checkCancelPressed) vuelve al titulo con el mismo script que la pausa (F_5045f, gameStop).
+extern "C" void F_2b150(CPU* c); extern "C" void F_5045f(CPU* c);
+static double llamarScript(CPU* c, void (*f)(CPU*), uint32_t self, uint32_t other) {   // script(self, other) sin argumentos
+    const CPU antes = *c; const uint32_t sp = c->r[4] - 64, res = sp + 32;
+    ST64(res, 0); ST32(res + 8, 0); ST32(res + 12, 5);   // 5: sin valor
+    ST32(sp, 0); ST32(sp + 4, self); ST32(sp + 8, other); ST32(sp + 12, res); ST32(sp + 16, 0); ST32(sp + 20, 0);
+    c->r[4] = sp; f(c);
+    const double v = rkind(res) == 5 ? 0.0 : toValue(res).num();
+    rfree(res); *c = antes;
+    return v;
+}
+extern "C" void __real_F_6a86c6(CPU* c);
+extern "C" void __wrap_F_6a86c6(CPU* c) {
+    const uint32_t self = LD32(c->r[4] + 4), other = LD32(c->r[4] + 8);
+    if (momoTipo() && toValue(varRef(self, 507)).toString() == "PLAYER INPUT" && llamarScript(c, F_2b150, self, other) > 0.5) {
+        logf("[mandos] volver al titulo desde partida nueva%c", 10);
+        llamarScript(c, F_5045f, self, other); c->r[4] += 4; return;
+    }
+    __real_F_6a86c6(c);
+}
 // F_39894 (elige los iconos segun el tipo de control) y F_3ea8f (setInputMode: lo aplica): sin teclado (momoTipo)
 extern "C" void __real_F_39894(CPU* c); extern "C" void __wrap_F_39894(CPU* c) { momoTipo(); __real_F_39894(c); }
 extern "C" void __real_F_3ea8f(CPU* c);
