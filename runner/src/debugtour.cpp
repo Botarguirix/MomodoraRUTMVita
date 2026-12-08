@@ -287,6 +287,9 @@ void bossRushStep(Game& g) {
         bool placed = false; for (Instance* i : g.instancesOf(o)) if (i->alive) placed = true;
         if (placed) logf("[jefe] %s ya esta colocado en la sala: no se crea otro\n", g.d.objects[o].name.c_str());
         else g.createInstance(bx, py - 60, o, true);
+        // el disparador propio de la sala (<jefe>Trigger) lanzaria su presentacion y un segundo jefe en plena medida
+        const std::string tn = g.d.objects[o].name + "Trigger";
+        for (auto& p : g.insts) if (p->alive && g.d.objects[p->obj].name == tn) { logf("[jefe] quitado %s de la sala%c", tn.c_str(), 10); g.destroyInstance(p.get(), false); }
         gBR.at = g.frame; gBR.st = Stats{};
         return;
     }

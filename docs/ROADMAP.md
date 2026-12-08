@@ -26,6 +26,11 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
   `oQueenBoss1/2`, `oEdeaBoss`, `oBossMonkey`, `oMagBoss`, `oSilkBoss`, `oBossMoka` y `oLubella` por debajo del 1 %. `oMosquitoBoss` sin medir.
 - `oMinibossEro`: 51,5 % → 1–11 % (mínimo 33 → 56 fps) con dibujo directo de fuegos y estelas y menos estelas (no es 1:1 a propósito; los atajos
   van fuera del repositorio).
+- `oArsonistBoss`: 10,7 % → 0–0,9 % (tres combates), con el humo simplificado.
+- `oChoirBoss`: 0,1 % en dos combates de 3 000 frames sin terminar. No se compara con el 4,1 % de antes: aquella prueba cruzaba el combate con la
+  presentación de la sala y un segundo jefe (ahora se quita `<jefe>Trigger`). Pendiente: su muerte (39–50 fps un momento en las pruebas viejas).
+- Al golpear, con muchas hojas o chispas vivas se crean menos (salvo con "Hojas al golpear: Original").
+- Ideas de otros ports por probar: enviar el dibujo desde otro núcleo, tope general de partículas.
 
 ## Salas lentas (07-12-2026)
 

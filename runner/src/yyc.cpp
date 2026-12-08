@@ -815,6 +815,7 @@ SCRIPT_WRAP(15014)
 // F_bd409: el efecto de hojas al acertar un golpe. TRUCOS "Hojas al golpear": mientras dura la llamada, su numero de hojas (constante
 // en gHojasCte, que comprueba el atajo del juego; 0 = sin atajo) vale menos; al volver se deja como estaba.
 static uint32_t gHojasCte = 0;
+static int gHojasObj = -1;   // objeto de las hojas: con muchas vivas (una rafaga de bombas) se crean menos o ninguna
 // Los tres scripts que dibujan la ficha de controles del juego (teclado, mando y mando alternativo): en su lugar, la de la Vita
 #define FICHA_WRAP(a, tipo) extern "C" void __real_F_##a(CPU* c); extern "C" void __wrap_F_##a(CPU* c) { if (fichaControles(tipo)) scriptVacio(c); else { fichaIconos(tipo); __real_F_##a(c); fichaIconos(0); } }
 FICHA_WRAP(39ccd, 0) FICHA_WRAP(3cd83, 1) FICHA_WRAP(3dc09, 2)
@@ -896,7 +897,9 @@ extern "C" void __wrap_F_bd409(CPU* c) {
     static const int kHojas[3] = {9, 4, 2};
     if (!gHojasCte || !gMods.hojas) { __real_F_bd409(c); return; }
     uint8_t* const p = gr(gHojasCte, 8);   // zona de constantes: ST64 no deja escribir ahi
-    const double antes = QD(LD64(gHojasCte)), n = -(double)kHojas[gMods.hojas];
+    int hojas = kHojas[gMods.hojas];
+    if (gHojasObj >= 0) { const size_t v = G->instancesOf(gHojasObj).size(); if (v >= 24) hojas = 0; else if (v >= 12) hojas = 1; }
+    const double antes = QD(LD64(gHojasCte)), n = -(double)hojas;
     memcpy(p, &n, 8); __real_F_bd409(c); memcpy(p, &antes, 8);
 }
 #ifndef __vita__   // (en la Vita, con estos envoltorios vita-elf-create del SDK se cae: 03-12-2026)
