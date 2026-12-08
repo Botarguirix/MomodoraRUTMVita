@@ -16,7 +16,11 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
    Prueba mínima en PC: 2 eventos sobre una capa YYC en C, **26/26 comprobaciones idénticas**; 99,9 % de las funciones traducibles.
    Detalle: [RUTA_MIXTA.md](RUTA_MIXTA.md). Cifras de la ruta 1: [VIABILIDAD.md](VIABILIDAD.md).
 
-## Versión 0.7.0 (08-12-2026)
+## Convertidor en PC (1.0.1, 08-12-2026)
+
+- `CONVERTIR.bat` genera VPK y datos desde la copia del usuario. Probado en un clon limpio en PC; ese VPK sin atajos, sin probar en la Vita.
+
+## Versión 0.7.0, publicada como v1.0 (08-12-2026)
 
 - El menú TRUCOS pasa a **MENU MODS**: fuera modo dios e ir a sala; maná y personajes no estaban visibles. Los archivos
   `godmode`, `infmana` y `unlockchars` solo cuentan durante una prueba automática (`monkey`, `bossrush.txt` o `tour.txt`).

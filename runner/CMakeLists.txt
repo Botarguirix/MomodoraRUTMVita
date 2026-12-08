@@ -53,7 +53,7 @@ if(VITA)
     include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
     set(VITA_APP_NAME "Momodora RUtM")
     set(VITA_TITLEID "MOMO00003")
-    set(VITA_VERSION "01.00")
+    set(VITA_VERSION "01.01")
     # Momodora: logica traducida (work/mixta/gen) compilada para ARM. -Os (tamano) y sin vectorizar: NEON siempre es FZ
     # MOMO_GML_PREBUILT=ruta/libmomogml.a: usar la logica traducida ya compilada (tarda ~16 min en compilarse entera)
     if(MOMO_GML_PREBUILT)

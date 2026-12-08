@@ -12,7 +12,7 @@ Port nativo para PS Vita de *Momodora: Reverie Under the Moonlight* (GameMaker S
 propio (el de [ValdisStoryVita](https://github.com/Botarguirix/ValdisStoryVita)) y la lógica del juego se obtiene en el PC de cada
 usuario a partir de **su propia copia** de Steam ("ruta mixta": ver [docs/RUTA_MIXTA.md](docs/RUTA_MIXTA.md)).
 
-**Versión 0.7.0** · Title ID `MOMO00003` · Estado: en desarrollo. Arranca y se juega en la Vita; la mayoría de las
+**Versión 1.0.1** · Title ID `MOMO00003` · Estado: en desarrollo. Arranca y se juega en la Vita; la mayoría de las
 salas va a 60 fps (medido a 444 MHz); las más cargadas bajan de ahí. Los releases son solo de código: no llevan VPK.
 
 ### 🤖 Proyecto 100 % "vibecoded"
@@ -40,6 +40,13 @@ Herramienta: Claude Code.
 
 No hay VPK para descargar: lleva código derivado del juego, así que **cada uno genera el suyo en su PC** con su copia de Steam.
 La primera vez se tarda una hora o más, casi todo en descargas y compilación.
+
+#### Forma rápida: el convertidor
+
+Con lo del punto 1 instalado y la copia de Mac del punto 2 descargada, haz **doble clic en `CONVERTIR.bat`**. Comprueba lo que
+falta, busca tu copia, verifica la versión, traduce, compila y convierte los datos. Todo queda en `work/para_la_vita/`
+(`momodora.vpk`, la carpeta `data` y un `LEEME.txt`). No descarga el juego ni envía nada; si faltan paquetes de MSYS2,
+pregunta antes de instalarlos. Los puntos 3 y 4 son lo mismo hecho a mano. Lo generado es **solo para uso personal**.
 
 #### 1. Qué necesitas
 
@@ -166,7 +173,7 @@ puedes añadir tus `.ttf` (hasta 2 MB) en `ux0:data/momodora/fuentes/`. Algunas 
 Native PS Vita port of *Momodora: Reverie Under the Moonlight* (GameMaker Studio 1.4). Not an emulator: it uses a custom runner
 (from ValdisStoryVita), and the game logic is generated on each user's PC from **their own Steam copy**.
 
-**Version 0.7.0** · Title ID `MOMO00003` · Status: in development. Releases are source code only (no VPK).
+**Version 1.0.1** · Title ID `MOMO00003` · Status: in development. Releases are source code only (no VPK).
 
 **100 % vibecoded:** everything was written by AI (**Claude Opus 5.5** as the main model, **Claude Haiku 5.5** for sub-agents, via
 Claude Code); the user directs and tests on real hardware.
@@ -178,6 +185,9 @@ generated locally for personal use only. Fan project, not affiliated with the de
 ### Installation
 
 There is no VPK to download: it contains code derived from the game, so **you build your own** from your Steam copy.
+
+**Quick way:** with steps 1–3 below done, double-click `CONVERTIR.bat` (messages are in Spanish). It checks the tools, finds and
+verifies your Mac depot, translates, builds and converts; everything ends up in `work/para_la_vita/`. For personal use only.
 
 1. **Vita:** HENkaku/h-encore, VitaShell, "Unsafe homebrew" enabled, ~120 MB free on `ux0:`, and `ur0:data/libshacccg.suprx`
    (extract it on the console with ShaRKBR33D). Recommended: PSVshell at 444 MHz, DMR and CapUnlocker (untested without them).
