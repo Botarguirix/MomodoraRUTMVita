@@ -23,6 +23,7 @@ feedback. Puede haber errores que nadie ha revisado a mano.
 | Modelo de IA | Uso |
 |---|---|
 | **Claude Opus 5.5** (Anthropic) | Modelo principal: diseño, traductor, runner, depuración en la Vita, documentación |
+| **Claude Sonnet 5.5** (Anthropic) | Rendimiento del último jefe, MENU MODS, fuentes y convertidor |
 | **Claude Haiku 5.5** (Anthropic) | Subagentes / tareas concretas |
 
 Herramienta: Claude Code.
@@ -39,14 +40,22 @@ Herramienta: Claude Code.
 ### Instalación
 
 No hay VPK para descargar: lleva código derivado del juego, así que **cada uno genera el suyo en su PC** con su copia de Steam.
-La primera vez se tarda una hora o más, casi todo en descargas y compilación.
+La primera vez se tarda una hora o más, casi todo en descargas y compilación. Si descargas el zip no necesitas `git`.
 
 #### Forma rápida: el convertidor
 
-Con lo del punto 1 instalado y la copia de Mac del punto 2 descargada, haz **doble clic en `CONVERTIR.bat`**. Comprueba lo que
-falta, busca tu copia, verifica la versión, traduce, compila y convierte los datos. Todo queda en `work/para_la_vita/`
-(`momodora.vpk`, la carpeta `data` y un `LEEME.txt`). No descarga el juego ni envía nada; si faltan paquetes de MSYS2,
-pregunta antes de instalarlos. Los puntos 3 y 4 son lo mismo hecho a mano. Lo generado es **solo para uso personal**.
+1. Instala lo del punto 1 y descarga la copia de Mac del punto 2.
+2. En la [última versión](https://github.com/Botarguirix/MomodoraRUTMVita/releases/latest), baja **Source code (zip)** y haz **Extraer todo**. El archivo `CONVERTIR.bat` está dentro de la
+   carpeta extraída (no aparece suelto en la lista de la página; no lo abras desde dentro del zip).
+3. Doble clic en **`CONVERTIR.bat`**. Comprueba lo que falta, busca tu copia, verifica la versión, traduce, compila y convierte
+   los datos. La primera vez tarda bastante.
+4. Sigue el punto 5 con lo que queda en `work/para_la_vita/`: `momodora.vpk`, la carpeta `data` y un `LEEME.txt`.
+
+No descarga el juego ni envía nada; si faltan paquetes de MSYS2, pregunta antes de instalarlos. Los puntos 3 y 4 son lo mismo
+hecho a mano. Lo generado es **solo para uso personal**.
+
+⚠️ Probado en un clon del repositorio, en un PC que ya tenía las herramientas. El VPK así generado **todavía no se ha probado en
+la Vita** y, al no llevar los atajos, irá más lento en salas cargadas y jefes.
 
 #### 1. Qué necesitas
 
@@ -175,7 +184,7 @@ Native PS Vita port of *Momodora: Reverie Under the Moonlight* (GameMaker Studio
 
 **Version 1.0.1** · Title ID `MOMO00003` · Status: in development. Releases are source code only (no VPK).
 
-**100 % vibecoded:** everything was written by AI (**Claude Opus 5.5** as the main model, **Claude Haiku 5.5** for sub-agents, via
+**100 % vibecoded:** everything was written by AI (**Claude Opus 5.5** as the main model, **Claude Sonnet 5.5** for the latest work, **Claude Haiku 5.5** for sub-agents, via
 Claude Code); the user directs and tests on real hardware.
 
 **Legal:** this project does not support piracy. You need your own legal Steam copy (App ID 428550, build 7613706, Mac depot
@@ -186,8 +195,10 @@ generated locally for personal use only. Fan project, not affiliated with the de
 
 There is no VPK to download: it contains code derived from the game, so **you build your own** from your Steam copy.
 
-**Quick way:** with steps 1–3 below done, double-click `CONVERTIR.bat` (messages are in Spanish). It checks the tools, finds and
-verifies your Mac depot, translates, builds and converts; everything ends up in `work/para_la_vita/`. For personal use only.
+**Quick way:** install the tools (step 1) and download your Mac depot (step 3), then get **Source code (zip)** from the
+[latest release](https://github.com/Botarguirix/MomodoraRUTMVita/releases/latest), extract it and double-click `CONVERTIR.bat` inside the extracted folder (messages are in Spanish). It checks
+the tools, finds and verifies the depot, translates, builds and converts; everything ends up in `work/para_la_vita/`. For personal
+use only. The resulting build has not been tested on hardware yet and, without the private shortcuts, runs slower in busy rooms.
 
 1. **Vita:** HENkaku/h-encore, VitaShell, "Unsafe homebrew" enabled, ~120 MB free on `ux0:`, and `ur0:data/libshacccg.suprx`
    (extract it on the console with ShaRKBR33D). Recommended: PSVshell at 444 MHz, DMR and CapUnlocker (untested without them).
