@@ -51,7 +51,7 @@ struct Stats {
 const int kEntryFrames = 20;   // los primeros frames de cada sala/tanda se cuentan aparte (carga)
 
 int gPlaceOnRoom = -1, gPlaceAt = 0;   // Momodora: tras un salto de sala (menu o recorrido), colocar a Kaho en una entrada
-bool gGod = false; bool gMonkey = false; bool gUnlockChars = false; int gVarUnlockChar = -1; int gVarHp = -1, gVarHpMax = -1, gVarDeath = -1, gObjPlayer = -1;
+bool gEnPrueba = false; bool gGod = false; bool gMonkey = false; bool gUnlockChars = false; int gVarUnlockChar = -1; int gVarHp = -1, gVarHpMax = -1, gVarDeath = -1, gObjPlayer = -1;
 // recorrido
 std::vector<std::string> gTour; int gTourFrames = 360; int gTourIdx = -1; int gTourAt = 0; Stats gTourSt; bool gTourOn = false;
 // estres
@@ -284,12 +284,21 @@ void bossRushStep(Game& g) {
         gBR.warn0 = gWarnCount;
         logf("[jefe] sale %s en %s\n", g.d.objects[o].name.c_str(), rn.c_str());
         double bx = px + 220 < g.roomW - 64 ? px + 220 : px - 220;
+        // pruebas: save/brcontrol (o VS_BRCONTROL) "DX" deja la sala como en el juego: lleva al jugador a DX del controlador, que pone barreras y jefe
+        bool control = false; int dxControl = 0;
+        if (const char* e = std::getenv("VS_BRCONTROL")) { control = true; dxControl = std::atoi(e); }
+        else if (FILE* f = std::fopen(testPath(gBRSaveDir, "brcontrol").c_str(), "r")) { control = true; if (std::fscanf(f, "%d", &dxControl) != 1) dxControl = 0; std::fclose(f); }
+        if (control && pl) for (auto& p : g.insts) if (p->alive && g.d.objects[p->obj].name == g.d.objects[o].name + "Controller") {   // se lleva al jugador a su disparador
+            logf("[jefe] controlador en x %d, jugador en x %d -> %d%c", (int)p->x, (int)pl->x, (int)p->x + dxControl, 10); pl->x = p->x + dxControl; }
         bool placed = false; for (Instance* i : g.instancesOf(o)) if (i->alive) placed = true;
         if (placed) logf("[jefe] %s ya esta colocado en la sala: no se crea otro\n", g.d.objects[o].name.c_str());
-        else g.createInstance(bx, py - 60, o, true);
-        // el disparador propio de la sala (<jefe>Trigger) lanzaria su presentacion y un segundo jefe en plena medida
-        const std::string tn = g.d.objects[o].name + "Trigger";
-        for (auto& p : g.insts) if (p->alive && g.d.objects[p->obj].name == tn) { logf("[jefe] quitado %s de la sala%c", tn.c_str(), 10); g.destroyInstance(p.get(), false); }
+        else if (!control) g.createInstance(bx, py - 60, o, true);
+        // el disparador propio de la sala (<jefe>Trigger o <jefe>Controller) lanzaria su presentacion y un segundo jefe en plena medida
+        const std::string tn = g.d.objects[o].name + "Trigger", tc = g.d.objects[o].name + "Controller";
+        char quita[128] = {0};   // pruebas: save/brquita (o VS_BRQUITA) nombra otro objeto que se quita de la sala para medir cuanto pesa
+        if (const char* e = std::getenv("VS_BRQUITA")) std::snprintf(quita, sizeof quita, "%s", e);
+        else if (FILE* f = std::fopen(testPath(gBRSaveDir, "brquita").c_str(), "r")) { if (std::fscanf(f, "%127s", quita) != 1) quita[0] = 0; std::fclose(f); }
+        for (auto& p : g.insts) if (p->alive && ((!control && (g.d.objects[p->obj].name == tn || g.d.objects[p->obj].name == tc)) || g.d.objects[p->obj].name == quita)) { logf("[jefe] quitado %s de la sala%c", g.d.objects[p->obj].name.c_str(), 10); g.destroyInstance(p.get(), false); }
         gBR.at = g.frame; gBR.st = Stats{};
         return;
     }
@@ -330,7 +339,9 @@ bool bossRushModeOverlay(Game& g);
 namespace { extern std::vector<int> gWarpRooms; }   // menu Ir a sala (mas abajo)
 void debugTourInit(Game& g, const std::string& saveDir) {
     gSaveDir = saveDir;
-    gGod = testExists(saveDir, "godmode");
+    // modo dios, mana infinito y personajes: solo para las pruebas automaticas, nunca en una partida normal
+    gEnPrueba = testExists(saveDir, "monkey") || testExists(saveDir, "bossrush.txt") || testExists(saveDir, "tour.txt");
+    gGod = gEnPrueba && testExists(saveDir, "godmode");
     gMonkey = testExists(saveDir, "monkey");
     bossRushInit(g, saveDir);
     keysInit(g, saveDir);
@@ -349,7 +360,7 @@ void debugTourInit(Game& g, const std::string& saveDir) {
     if (testExists(saveDir, "sincopia")) { gfx::gNoSelfCopy = true; logf("[prueba] sin copia previa al dibujar una superficie sobre si misma%c", 10); }
     { extern int gDrawDebug; if (testExists(saveDir, "drawdebug")) gDrawDebug = 400; }
     if (testExists(saveDir, "drawdebug")) gfx::gUploadDebug = true;
-    gUnlockChars = testExists(saveDir, "unlockchars"); gVarUnlockChar = varByName(g, "unlock_char");
+    gUnlockChars = gEnPrueba && testExists(saveDir, "unlockchars"); gVarUnlockChar = varByName(g, "unlock_char");
     if (gUnlockChars) logf("[prueba] personajes desbloqueados (global.unlock_char = 1, variable %d)\n", gVarUnlockChar);
     gVarHp = varByName(g, "hp"); gVarHpMax = varByName(g, "hp_max"); gVarDeath = varByName(g, "death"); gObjPlayer = objByName(g, "player_wyatt"); if (gObjPlayer < 0) gObjPlayer = objByName(g, "oPlayer");
     cheatsInit(g);
@@ -693,6 +704,7 @@ void overlayRect(float x1, float y1, float x2, float y2, uint32_t bgr, float alp
 void overlayText(Game& g, double x, double y, const std::string& s, double scale, uint32_t bgr, double alpha);
 
 ModsCfg gMods;
+int letraTotal(); std::string letraNombre(int i);   // fn_draw.cpp: fuentes del sistema y .ttf
 int rearTouchZone(int x, int y) {
     if (gMods.touch == 0 || x < 0 || x >= 1920 || y < 0 || y >= 1088) return 0;
     if (gMods.touch == 2) return x < 960 ? 1 : 2;
@@ -705,7 +717,7 @@ int rearTouchZone(int x, int y) {
 
 namespace {
 bool gInfMana = false, gShowPerf = false;
-int gMenu = 0;   // 0 ninguno, 1 TRUCOS, 2 MODS
+int gMenu = 0;   // 0 ninguno, 1 MENU MODS (SELECT + L + R), 2 MODS
 bool gMenuOpen = false, gBlockInput = false; uint32_t gPrevBtn = 0; int gSel = 0, gSelMods = 0, gRepeat = 0;
 bool gSelectHeld = false, gSelectUsed = false, gSelectLR = false;
 std::vector<int> gWarpRooms; int gWarpSel = 0; int gWarpTarget = -1;
@@ -715,11 +727,10 @@ std::string gMsg; int gMsgFrames = 0;
 enum { C_GOD, C_MANA, C_LEVEL, C_POINTS, C_UNLOCK, C_WARP, C_PERF, C_FOG, C_ORBES, C_HOJAS, C_FONT, C_TSIZE, C_LOGROS, C_CLOSE, C_COUNT };
 int gLogroResetArm = 0;   // C_LOGROS: el primer X pide confirmacion, el segundo borra
 // Momodora: solo las opciones que tienen sentido en este juego
-bool itemVisible(int k) { return !gMomoDraw || k == C_GOD || k == C_WARP || k == C_PERF || k == C_FOG || k == C_ORBES || k == C_HOJAS || k == C_FONT || k == C_TSIZE || k == C_CLOSE; }
+bool itemVisible(int k) { return !gMomoDraw || k == C_PERF || k == C_FOG || k == C_ORBES || k == C_HOJAS || k == C_FONT || k == C_TSIZE || k == C_CLOSE; }
 int stepSel(int sel, int d) { for (int i = 0; i < C_COUNT; i++) { sel = (sel + d + C_COUNT) % C_COUNT; if (itemVisible(sel)) return sel; } return sel; }
 enum { M_LANG, M_FONT, M_TSIZE, M_ICONS, M_TOUCH, M_HUD, M_LOGROS, M_CLOSE, M_COUNT };
 bool gLogroList = false; int gLogroTop = 0;   // lista de logros (MODS -> Logros)
-const char* kFontNames[] = {"Original", "Sistema negrita", "Sistema normal", "Sistema estrecha", "Sistema con remates"};
 const int kTsizeSteps[] = {100, 90, 80, 70};
 
 const int kHudSteps[] = {100, 85, 70, 60, 50};
@@ -732,7 +743,7 @@ void modsLoad() {
     while (std::fscanf(f, " %63[^=]=%d", k, &v) == 2) {
         std::string s = k;
         if (s == "lang") gMods.lang = std::max(0, std::min(1, v));
-        else if (s == "font") gMods.font = std::max(0, std::min(4, v));
+        else if (s == "font") gMods.font = std::max(0, std::min(99, v));
         else if (s == "tsize") gMods.tsize = std::max(70, std::min(100, v));
         else if (s == "icons") gMods.icons = std::max(0, std::min(1, v));
         else if (s == "touch") gMods.touch = std::max(0, std::min(2, v));
@@ -788,7 +799,7 @@ std::string label(Game& g, int k) {
         case C_ORBES: return std::string("Orbes de jefe: < ") + (gMods.orbes ? "Agrupados" : "Original") + " >";
         case C_HOJAS: { const char* t[3] = {"Original", "Menos", "Mínimas"}; return std::string("Hojas al golpear: < ") + t[gMods.hojas] + " >"; }
         // 03-12 (pedido del usuario): probar fuentes al momento, la original se ve borrosa en la Vita. Se guarda en mods.ini
-        case C_FONT: return std::string("Fuente: < ") + kFontNames[gMods.font] + " >";
+        case C_FONT: return "Fuente: < " + letraNombre(gMods.font) + " >";
         case C_TSIZE: return "Tamaño del texto: < " + std::to_string(gMods.tsize) + " % >";
         case C_LOGROS: return gLogroResetArm ? "¿Seguro? X otra vez borra los " + std::to_string(logrosHechos()) + " logros"
                                              : "Reiniciar logros (" + std::to_string(logrosHechos()) + " de " + std::to_string(logrosTotal()) + ")";
@@ -831,7 +842,7 @@ void joyIconsApply(Game& g) {
 std::string modLabel(int k) {
     switch (k) {
         case M_LANG: return std::string("Idioma / Language: < ") + (gMods.lang ? "Español" : "English") + " >";
-        case M_FONT: return std::string("Fuente / Font: < ") + kFontNames[gMods.font] + " >";
+        case M_FONT: return "Fuente / Font: < " + letraNombre(gMods.font) + " >";
         case M_TSIZE: return std::string("Tamaño del texto / Text size: < ") + std::to_string(gMods.tsize) + " % >";
         case M_ICONS: return std::string("Botones / Buttons: < ") + (gMods.icons ? "PS Vita" : "Original (Xbox)") + " >";
         case M_TOUCH: {
@@ -847,7 +858,7 @@ void modActivate(Game& g, int k, int dir) {
     int d = dir == 0 ? 1 : dir;
     switch (k) {
         case M_LANG: gMods.lang ^= 1; say(gMods.lang ? "Español: se aplica al volver al menú principal (Salir) o al abrir el juego" : "English: applies when you return to the main menu (Quit) or restart"); break;
-        case M_FONT: gMods.font = (gMods.font + d + 5) % 5; break;
+        case M_FONT: { int n = letraTotal(); gMods.font = ((gMods.font < n ? gMods.font : 0) + d + n) % n; break; }
         case M_TSIZE: { int i = 0; while (i < 3 && kTsizeSteps[i] != gMods.tsize) i++; i = (i + d + 4) % 4; gMods.tsize = kTsizeSteps[i]; break; }
         case M_ICONS: gMods.icons ^= 1; break;
         case M_TOUCH: gMods.touch = (gMods.touch + d + 3) % 3; break;
@@ -870,7 +881,7 @@ void activate(Game& g, int k, int dir) {   // dir 0 = X; -1/+1 = izquierda/derec
         case C_FOG: gMods.fog = (gMods.fog + (dir ? dir : 1) + 5) % 5; modsSave(); break;
         case C_ORBES: gMods.orbes = 1 - gMods.orbes; modsSave(); break;
         case C_HOJAS: gMods.hojas = (gMods.hojas + (dir ? dir : 1) + 3) % 3; modsSave(); break;
-        case C_FONT: gMods.font = (gMods.font + (dir ? dir : 1) + 5) % 5; modsSave(); break;   // atlas nuevo en el siguiente dibujo (altOn)
+        case C_FONT: { int n = letraTotal(); gMods.font = ((gMods.font < n ? gMods.font : 0) + (dir ? dir : 1) + n) % n; modsSave(); break; }   // atlas nuevo en el siguiente dibujo (altOn)
         case C_TSIZE: { int i = 0; while (i < 3 && kTsizeSteps[i] != gMods.tsize) i++; i = (i + (dir ? dir : 1) + 4) % 4; gMods.tsize = kTsizeSteps[i]; modsSave(); break; }
         case C_LOGROS:
             if (dir != 0) break;
@@ -983,7 +994,7 @@ void drawOverlay(Game& g) {
             overlayText(g, x0 + 20, y1 - 32, "Arriba/Abajo mover - X u O volver", 0.35, 0xB0B0B0, 1);
             return;
         }
-        overlayText(g, x0 + 20, y0 + 12, mods ? "MODS" : "TRUCOS", 0.6, 0x00CCFF, 1);
+        overlayText(g, x0 + 20, y0 + 12, mods ? "MODS" : "MENU MODS", 0.6, 0x00CCFF, 1);
         int n = mods ? M_COUNT : C_COUNT, sel = mods ? gSelMods : gSel;
         for (int k = 0, row = 0; k < n; k++) {
             if (!mods && !itemVisible(k)) continue;
@@ -992,7 +1003,7 @@ void drawOverlay(Game& g) {
             overlayText(g, x0 + 24, y, mods ? modLabel(k) : label(g, k), 0.45, k == sel ? 0x00E0FF : 0xFFFFFF, 1);
         }
         overlayText(g, x0 + 20, y1 - 32, mods ? "\x11 / Izq / Der cambiar - \x12 o SELECT cerrar   (SELECT + L + R: trucos)"
-                                              : "\x11 elegir - Izq/Der cambiar (L/R de 10 en 10) - \x12 o SELECT cerrar", 0.35, 0xB0B0B0, 1);
+                                              : "\x11 / Izq / Der cambiar - \x12 o SELECT cerrar", 0.35, 0xB0B0B0, 1);
     }
     if (gMsgFrames > 0) {
         float y = H - 46.f;
@@ -1027,7 +1038,7 @@ void placeAtEntrance(Game& g, Instance* p) {
 }
 
 void cheatsInit(Game& g) {
-    gInfMana = testExists(gSaveDir, "infmana");
+    gInfMana = gEnPrueba && testExists(gSaveDir, "infmana");
     gShowPerf = testExists(gSaveDir, "showperf");
     modsLoad();
     gVarMp = varByName(g, "mp"); gVarSetMp = varByName(g, "set_mp");
@@ -1091,13 +1102,13 @@ bool cheatsInput(Game& g, uint32_t b) {
     auto clearPad = [&]() { for (bool& x : g.in.gpBtn) x = false; for (float& a : g.in.gpAxis) a = 0; };
     if (!gMenuOpen && logroScreenInput(g, b, pr)) { clearPad(); return true; }   // pantalla de logros (opciones de la pausa)
     if (!gMenuOpen && bossRushModeInput(g, b, false)) return true;
-    if (!gMenuOpen && gMomoDraw) {   // Momodora: SELECT es del juego; solo SELECT + L + R abre TRUCOS (sin MODS)
+    if (!gMenuOpen && gMomoDraw) {   // Momodora: SELECT es del juego; solo SELECT + L + R abre MENU MODS
         if (gBlockInput) { if (b == 0) gBlockInput = false; else { clearPad(); return false; } }
         if ((b & 64) && (b & 128) && (b & 256) && (pr & (64 | 128 | 256))) {
             gMenu = 1; gMenuOpen = true; gRepeat = 0; if (!itemVisible(gSel)) gSel = stepSel(gSel, 1); clearPad(); return true;
         }
         if ((pr & 1024) && momoMandosOn() && g.frame - gFichaFrame <= 2) { mandoAbrir(); clearPad(); return true; }
-        if (b & 64) g.in.gpBtn[6] = g.in.gpBtn[7] = false;   // con SELECT, L y R son para TRUCOS: ni arco ni esquivar
+        if (b & 64) g.in.gpBtn[6] = g.in.gpBtn[7] = false;   // con SELECT, L y R son para el menu: ni arco ni esquivar
         return false;
     }
     if (!gMenuOpen) {

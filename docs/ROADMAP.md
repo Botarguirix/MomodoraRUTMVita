@@ -16,6 +16,12 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
    Prueba mínima en PC: 2 eventos sobre una capa YYC en C, **26/26 comprobaciones idénticas**; 99,9 % de las funciones traducibles.
    Detalle: [RUTA_MIXTA.md](RUTA_MIXTA.md). Cifras de la ruta 1: [VIABILIDAD.md](VIABILIDAD.md).
 
+## Versión 0.7.0 (08-12-2026)
+
+- El menú TRUCOS pasa a **MENU MODS**: fuera modo dios e ir a sala; maná y personajes no estaban visibles. Los archivos
+  `godmode`, `infmana` y `unlockchars` solo cuentan durante una prueba automática (`monkey`, `bossrush.txt` o `tour.txt`).
+- Fuentes: original, 4 del sistema y 15 SIL OFL 1.1 en `app0:fuentes` (y las `.ttf` de `ux0:data/momodora/fuentes/`).
+
 ## Jefes y cuelgue de Lubella (08-12-2026)
 
 - **Cuelgue en `rmCity10`** ✅ en la Vita: GXM admite 48 render targets vivos y crear el 49 falla (`0x805b0027`); vitaGL no mira el error y se
@@ -23,7 +29,12 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
   de salas anteriores y hay un tope de 44. 60 apariciones seguidas sin caer (antes, unas 20). Diagnóstico: `VS_SURFTRACE` en PC, `fbos` en `[memoria]`.
 - 145 salas en la Vita (300 frames cada una): todas a 60 pasos/s, 0 FALLO.
 - Jefes en la Vita (1 500 frames, frames perdidos): `oArsonistBoss` 10,7 %, `oChoirBoss` 4,1 %; `oKnightMiniboss`, `oFennelBoss`, `oLupiarBoss`,
-  `oQueenBoss1/2`, `oEdeaBoss`, `oBossMonkey`, `oMagBoss`, `oSilkBoss`, `oBossMoka` y `oLubella` por debajo del 1 %. `oMosquitoBoss` sin medir.
+  `oQueenBoss1/2`, `oEdeaBoss`, `oBossMonkey`, `oMagBoss`, `oSilkBoss`, `oBossMoka` y `oLubella` por debajo del 1 %.
+- `oMosquitoBoss` (3 000 frames, tres pasadas cada vez): 3,0 / 1,5 / 6,2 % → 0,4 / 0,6 / 0,5 %. Solo 1 de cada 4 particulas conserva su luz y con
+  mas de 40 se quitan dos de cada tres (no es 1:1 a proposito). El "segundo lento" al entrar en `rmCells18` no existe: eran tramos del registro cortados
+  al cambiar de sala (1 frame de carga de 23 ms; 3 frames en ~70 ms). Las lineas `[perf]` ahora dicen cuantos frames miden.
+  Medido tambien sin el reflejo del agua (0,6 / 0,4 %) y con las barreras del jefe (0,4 / 0,6 %): sin diferencia apreciable.
+  Con el mismo recorte, en pasadas posteriores: 0,6 y 1,0 %. Pruebas: `save/brquita` (objeto a quitar) y `save/brcontrol` (deja el controlador de la sala).
 - `oMinibossEro`: 51,5 % → 1–11 % (mínimo 33 → 56 fps) con dibujo directo de fuegos y estelas y menos estelas (no es 1:1 a propósito; los atajos
   van fuera del repositorio).
 - `oArsonistBoss`: 10,7 % → 0–0,9 % (tres combates), con el humo simplificado.

@@ -12,7 +12,7 @@ Port nativo para PS Vita de *Momodora: Reverie Under the Moonlight* (GameMaker S
 propio (el de [ValdisStoryVita](https://github.com/Botarguirix/ValdisStoryVita)) y la lógica del juego se obtiene en el PC de cada
 usuario a partir de **su propia copia** de Steam ("ruta mixta": ver [docs/RUTA_MIXTA.md](docs/RUTA_MIXTA.md)).
 
-**Versión 0.6.1** · Title ID `MOMO00003` · Estado: en desarrollo. Arranca y se juega en la Vita; la mayoría de las
+**Versión 0.7.0** · Title ID `MOMO00003` · Estado: en desarrollo. Arranca y se juega en la Vita; la mayoría de las
 salas va a 60 fps (medido a 444 MHz); las más cargadas bajan de ahí. Los releases son solo de código: no llevan VPK.
 
 ### 🤖 Proyecto 100 % "vibecoded"
@@ -144,13 +144,17 @@ controles, o *Settings → Customize keys*. Los carteles del juego muestran el b
 **Logros:** los 9 del juego, guardados en la consola (`save/logros.ini`). Se ven en el menú de pausa, en la pestaña del trofeo. Iconos de Steam, opcional:
 `python tools/logros_iconos.py` antes de copiar los datos.
 
-SELECT + L + R abre el menú TRUCOS.
+**MENU MODS** (SELECT + L + R, pausa el juego): mostrar rendimiento, barreras de jefe, orbes de jefe, hojas al golpear, fuente y
+tamaño del texto. No tiene trucos ni da ventajas. Fuentes: la original, 4 del sistema de la Vita y 15 libres que van en el VPK;
+puedes añadir tus `.ttf` (hasta 2 MB) en `ux0:data/momodora/fuentes/`. Algunas se leen mal en tamaño pequeño.
 
 ### Créditos
 
 - *Momodora: Reverie Under the Moonlight*: rdein / Bombservice.
 - [VitaSDK](https://vitasdk.org), [vitaGL](https://github.com/Rinnegatamante/vitaGL) (Rinnegatamante) y sus librerías.
 - Runner base: [ValdisStoryVita](https://github.com/Botarguirix/ValdisStoryVita).
+- 15 fuentes con licencia SIL OFL 1.1: autores y texto en [LICENCIAS_OFL.txt](runner/vita/fuentes/LICENCIAS_OFL.txt).
+- [stb](https://github.com/nothings/stb) (Sean Barrett).
 
 ### Documentación
 
@@ -162,7 +166,7 @@ SELECT + L + R abre el menú TRUCOS.
 Native PS Vita port of *Momodora: Reverie Under the Moonlight* (GameMaker Studio 1.4). Not an emulator: it uses a custom runner
 (from ValdisStoryVita), and the game logic is generated on each user's PC from **their own Steam copy**.
 
-**Version 0.6.1** · Title ID `MOMO00003` · Status: in development. Releases are source code only (no VPK).
+**Version 0.7.0** · Title ID `MOMO00003` · Status: in development. Releases are source code only (no VPK).
 
 **100 % vibecoded:** everything was written by AI (**Claude Opus 5.5** as the main model, **Claude Haiku 5.5** for sub-agents, via
 Claude Code); the user directs and tests on real hardware.
@@ -203,3 +207,7 @@ cp -r "$MAC/Resources/"{game.ini,language,music,scripts} $D/game/
 
 The frame rates quoted here use native shortcuts that rewrite game events; those are derived code and are not published, so your
 build will be slower in busy rooms.
+
+**MODS menu** (SELECT + L + R): performance overlay, boss barriers, boss orbs, leaves on hit, font and text size. No cheats.
+It bundles 15 SIL OFL 1.1 fonts ([licences](runner/vita/fuentes/LICENCIAS_OFL.txt)); you can add your own `.ttf` files in
+`ux0:data/momodora/fuentes/`.
