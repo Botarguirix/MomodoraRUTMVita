@@ -1199,6 +1199,7 @@ void Game::preloadRoomPages() {
         for (int tx : objectPagesOf(*this, p->obj)) page(tx);
     }
     gfx::preloadAll();   // detras de las de la sala
+    { void logrosPrecargar(Game&); logrosPrecargar(*this); }
 }
 
 void Game::updateViewsFollow() {

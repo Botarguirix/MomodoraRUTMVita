@@ -89,6 +89,12 @@ int logroIconTex(Game& g, const std::string& id, bool have) {
     int w, h; int t = gfx::loadDynamic(g.dataDir + "/logros/" + key + ".png", w, h);
     cache[key] = t; return t;
 }
+// Iconos que faltan por ganar y el idioma, leidos al cargar: al desbloquear un logro en combate costaban un tiron de 15-30 ms
+void logrosPrecargar(Game& g) {
+    static bool hecho = false; if (hecho || !gMomoDraw) return;
+    hecho = true; load(); momoEs();
+    for (auto& l : kMomo) if (!(gHave.count(l.id) && gHave[l.id])) logroIconTex(g, l.id, true);
+}
 // Dibuja el icono del logro en el cuadro (x, y, lado); false si no hay imagen de Steam
 bool logroIconDraw(Game& g, const std::string& id, bool have, float x, float y, float s, float a) {
     int t = logroIconTex(g, id, have); int w, h;

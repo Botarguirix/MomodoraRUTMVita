@@ -28,8 +28,11 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
   van fuera del repositorio).
 - `oArsonistBoss`: 10,7 % → 0–0,9 % (tres combates), con el humo simplificado.
 - `oChoirBoss`: 0,1 % en dos combates de 3 000 frames sin terminar. No se compara con el 4,1 % de antes: aquella prueba cruzaba el combate con la
-  presentación de la sala y un segundo jefe (ahora se quita `<jefe>Trigger`). Pendiente: su muerte (39–50 fps un momento en las pruebas viejas).
+  presentación de la sala y un segundo jefe (ahora se quita `<jefe>Trigger`). Muerte incluida (5 500 frames):
+  0–2,6 % en tres combates, dos hasta vencerlo, con el peor segundo a 55–58 fps (antes 39–50). Se limitan las luces sobre la oscuridad y los iconos
+  de logros se cargan antes de jugar.
 - Al golpear, con muchas hojas o chispas vivas se crean menos (salvo con "Hojas al golpear: Original").
+- `rmWinterForest04`: las 640 hierbas dependen de la opción de gráficos; con `gfx=3` son ~98 instancias y 0 % perdidos en la Vita.
 - Ideas de otros ports por probar: enviar el dibujo desde otro núcleo, tope general de partículas.
 
 ## Salas lentas (07-12-2026)
