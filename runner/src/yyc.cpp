@@ -537,10 +537,12 @@ IMPL(E__Z23YYGML_Variable_GetValueiiiP6RValue) { getByTarget(c, true); }   // YY
 IMPL(E__Z23YYGML_Variable_SetValueiiiP6RValue) { setByTarget(c, true); }
 
 // ------------------------------------------------------------------ with
+static bool (*gWithHook)(Instance* self, int t) = nullptr;   // un atajo hace el with entero: el iterador vuelve vacio
 IMPL(E__Z21YYGML_NewWithIteratorP13SWithIteratorPP12YYObjectBaseS3_i) {
     uint32_t it = ARG(0), pSelf = ARG(1), pOther = ARG(2); int t = (int)ARG(3);
     uint32_t oldSelf = LD32(pSelf), oldOther = LD32(pOther);
     ST32(it, oldSelf); ST32(it + 4, oldOther); ST32(it + 8, 0); ST32(it + 12, 0);
+    if (gWithHook && gWithHook(hostOf(oldSelf), t)) { ret32(c, 0); return; }
     std::vector<Instance*> v;
     if (t == -1) { Instance* s = hostOf(oldSelf); if (s && s->alive) v.push_back(s); }
     else if (t == -2) { Instance* o = hostOf(oldOther); if (o && o->alive) v.push_back(o); }
@@ -1103,7 +1105,7 @@ bool yycInit(Game& g, std::string& err) {
         gLegacyName.push_back(n); gLegacyFn.push_back(findBuiltin(n));
         auto it = gFnByName.find("gml_Script_" + n);
         gLegacyScript.push_back(it != gFnByName.end() ? it->second : -1);
-        if (gLegacyFn.back() || gLegacyScript.back() >= 0) nfOk++; else logf("[yyc] falta la funcion integrada %s\n", n.c_str());
+        if (gLegacyFn.back() || gLegacyScript.back() >= 0) nfOk++; else if (n.rfind("array_", 0) != 0) logf("[yyc] falta la funcion integrada %s\n", n.c_str());   // array_length_* y array_height_* se resuelven aparte (arrFn)
     }
     logf("[yyc] imagen cargada; funciones traducidas %d; variables integradas YYC %d (en el runner %d); g_Vars %d; g_Funcs %d (resueltas %d)\n",
          XL_N, (int)yyb.size(), nsup, nv, nf, nfOk);

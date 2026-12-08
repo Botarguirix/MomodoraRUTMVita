@@ -1047,6 +1047,7 @@ struct FreeSurf { int w, h; GLuint id, fbo; };
 static std::vector<FreeSurf> gFreeSurf;   // superficies liberadas completas (textura + framebuffer)
 static std::vector<GLuint> gBareFbo;      // framebuffers sin textura
 static const size_t kFreeSurfMax = 8;
+static const int kFbosMax = 44;   // GXM da 48 render targets en total (07-12: crear el 49 da 0x805b0027) y vitaGL no mira el error: se cae
 int gFbosCreated = 0;   // framebuffers creados de verdad (diagnostico)
 bool gNoSurfPool = false;   // diagnostico (save/surfstress): crear y borrar de verdad, como antes
 static void clearBound() {   // limpia a 0 el framebuffer enlazado, sin tijera ni mascara de color
@@ -1066,6 +1067,10 @@ int surfaceCreate(int w, int h) {
         glBindTexture(GL_TEXTURE_2D, t.id); texParams(t.id);
         glBindFramebuffer(GL_FRAMEBUFFER, t.fbo); clearBound(); rebindCurrent();   // como una nueva: vacia
         int handle = gNextDyn--; gDyn[handle] = t; return handle;
+    }
+    if (!gNoSurfPool && gBareFbo.empty() && gFreeSurf.empty() && gFbosCreated >= kFbosMax) {   // mejor un efecto menos que caerse
+        static int avisos = 0; if (avisos++ < 10) gfxLog("[gfx] FALLO: demasiadas superficies vivas (%d), no se crea la de %dx%d%c", gFbosCreated, w, h, 10);
+        return -1;
     }
     glGenTextures(1, &t.id); glBindTexture(GL_TEXTURE_2D, t.id);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);

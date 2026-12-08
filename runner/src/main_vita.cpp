@@ -551,10 +551,10 @@ int main(int, char**) {
                 memRoom = game.room;
                 struct mallinfo mi = mallinfo();
                 int pages = 0; size_t tbytes = 0; gfx::stats(pages, tbytes);
-                vs::logf("[memoria] %us | heap usado %u KB (reservado %u KB) | vitaGL libre: VRAM %u KB, RAM %u KB, phycont %u KB | texturas %d (%u KB) | instancias %d | sala %s\n",
+                vs::logf("[memoria] %us | heap usado %u KB (reservado %u KB) | vitaGL libre: VRAM %u KB, RAM %u KB, phycont %u KB | texturas %d (%u KB) | fbos %d | instancias %d | sala %s\n",
                          (unsigned)((t2 - bootT) / 1000000), (unsigned)(mi.uordblks >> 10), (unsigned)(mi.arena >> 10), (unsigned)(vglMemFree(VGL_MEM_VRAM) >> 10),
                          (unsigned)(vglMemFree(VGL_MEM_RAM) >> 10), (unsigned)(vglMemFree(VGL_MEM_PHYCONT) >> 10), pages, (unsigned)(tbytes >> 10),
-                         (int)game.insts.size(), game.d.rooms[game.room].name.c_str());
+                         gfx::gFbosCreated, (int)game.insts.size(), game.d.rooms[game.room].name.c_str());
             }
         }
         // 9.8 (GFX : Low): plazo acumulado de 16,667 ms por paso. Antes, un frame sin dibujo dormia hasta 16,6 ms desde

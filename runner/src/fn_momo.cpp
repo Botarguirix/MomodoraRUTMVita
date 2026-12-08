@@ -569,12 +569,29 @@ int momoSurfNew(int w, int h) {
     gSurf.push_back(hd); return (int)gSurf.size() - 1;
 }
 bool gpuDbgActive(); void gpuDbgMark(const char* what);   // runtime.cpp (save/gpudebug)
+// El juego no siempre libera lo suyo: los ojos de Lubella (oLubellaEyeL/R) crean una superficie cada uno y al salir de la sala se
+// pierden. En un PC no importa; la Vita solo admite 48 render targets vivos y al 49 se cae (volcado del 07-12, rmCity10). Antes de
+// crear otra se liberan las que creo una instancia que ya no existe, en una sala anterior.
+struct SurfDueno { int surf, inst, room; };
+static std::vector<SurfDueno> gSurfDuenos;
+static void surfHuerfanas(Game& g) {
+    for (size_t k = 0; k < gSurfDuenos.size();) {
+        SurfDueno d = gSurfDuenos[k]; int hd = momoSurfHandle(d.surf);
+        if (hd && (d.room == g.room || g.findInstance(d.inst) || d.surf == g.appSurface)) { k++; continue; }
+        if (hd) { gfx::surfaceFree(hd); gSurf[d.surf] = 0; }
+        gSurfDuenos[k] = gSurfDuenos.back(); gSurfDuenos.pop_back();
+    }
+}
 VS_FN(surface_create) {
+    surfHuerfanas(g);
     int id = momoSurfNew(a[0].ival(), a[1].ival());
+    if (id >= 0 && c.self && c.self->id >= 100000) gSurfDuenos.push_back({id, c.self->id, g.room});
+    static const bool tz = std::getenv("VS_SURFTRACE"); if (tz) logf("[sup] crea %d %dx%d %s id %d (fbos %d)%c", id, a[0].ival(), a[1].ival(), c.self && c.self->obj >= 0 ? g.d.objects[c.self->obj].name.c_str() : "-", c.self ? c.self->id : 0, gfx::gFbosCreated, 10);
     if (gpuDbgActive()) { char b[120]; std::snprintf(b, sizeof b, "surface_create %d x %d -> %d (gfx %d, fbos creados %d)", a[0].ival(), a[1].ival(), id, momoSurfHandle(id), gfx::gFbosCreated); gpuDbgMark(b); }
     return Value((double)id);
 }
 VS_FN(surface_free) {
+    static const bool tz = std::getenv("VS_SURFTRACE"); if (tz) logf("[sup] libera %d (gfx %d) %s%c", a[0].ival(), momoSurfHandle(a[0].ival()), c.self && c.self->obj >= 0 ? g.d.objects[c.self->obj].name.c_str() : "-", 10);
     int id = a[0].ival(); int hd = momoSurfHandle(id); if (hd && id != g.appSurface) { gfx::surfaceFree(hd); gSurf[id] = 0; }
     if (gpuDbgActive()) { char b[120]; std::snprintf(b, sizeof b, "surface_free %d (gfx %d)", id, hd); gpuDbgMark(b); }
     return Value();
@@ -669,7 +686,10 @@ VS_FN(window_center) { return Value(); }
 VS_FN(window_get_cursor) { return Value(0.0); }
 VS_FN(window_set_cursor) { return Value(); }
 VS_FN(os_get_language) { return Value::str("en"); }
-VS_FN(show_debug_message) { logf("[juego] %s\n", a[0].toString().c_str()); return Value(); }
+VS_FN(show_debug_message) {   // sin repetir: el juego manda "mouse cursor: none" en cada frame (100 000 lineas en media hora)
+    static std::string ult; std::string t = a[0].toString(); if (t != ult) { logf("[juego] %s\n", t.c_str()); ult = t; }
+    return Value();
+}
 VS_FN(show_debug_overlay) { return Value(); }
 VS_FN(show_error) { logf("[juego] ERROR: %s\n", a[0].toString().c_str()); return Value(); }
 VS_FN(show_message) { logf("[juego] mensaje: %s\n", a[0].toString().c_str()); return Value(); }
