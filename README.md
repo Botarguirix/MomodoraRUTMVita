@@ -2,6 +2,8 @@
 
 **ULTRA IA VIBECODED!**
 
+RDEIN y PLAYISM, Gracias por Tanto! perdon por tan POCO!
+
 [Español](#español) · [English](#english)
 
 ## Español
