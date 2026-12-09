@@ -2,7 +2,7 @@
 
 **ULTRA IA VIBECODED!**
 
-RDEIN y PLAYISM, Gracias por Tanto! perdon por tan POCO!
+RDEIN,BOMBSERVICE y PLAYISM, Gracias por Tanto! Perdón por tan POCO!
 
 [Español](#español) · [English](#english)
 
