@@ -8,6 +8,8 @@ RDEIN,BOMBSERVICE y PLAYISM, Gracias por Tanto! Perdón por tan POCO!
 
 ## Español
 
+[INSTALACION MANUAL](https://github.com/Botarguirix/MomodoraRUTMVita/blob/main/docs/INSTALACION_MANUAL.md)
+
 Port nativo para PS Vita de *Momodora: Reverie Under the Moonlight*. No es un emulador: usa un runner propio y la lógica del
 juego se genera en **tu PC, a partir de tu propia copia de Steam**.
 
@@ -115,6 +117,8 @@ PS Vita real. Puede haber errores que nadie haya revisado a mano.
 [Huella M4](docs/M4_HUELLA.md) · [Viabilidad](docs/VIABILIDAD.md)
 
 ## English
+
+[MANUAL INSTALLATION](https://github.com/Botarguirix/MomodoraRUTMVita/blob/main/docs/INSTALACION_MANUAL.md)
 
 Native PS Vita port of *Momodora: Reverie Under the Moonlight*. Not an emulator: it uses a custom runner, and the game logic is
 generated **on your PC from your own Steam copy**.
