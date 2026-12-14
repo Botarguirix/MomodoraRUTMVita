@@ -109,6 +109,11 @@ if(VITA)
     else()
         vita_create_vpk(vsvita.vpk ${VITA_TITLEID} eboot.bin VERSION ${VITA_VERSION} NAME ${VITA_APP_NAME} ${FUENTES_VPK})
     endif()
+    # Copia con el nombre publico: MomodoraRUTMVita-<version>.vpk (vsvita.vpk se queda para los scripts)
+    set(VS_VERSION_TEXTO "1.1.0")
+    add_custom_target(vpk_con_nombre ALL
+        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/vsvita.vpk ${CMAKE_CURRENT_BINARY_DIR}/MomodoraRUTMVita-${VS_VERSION_TEXTO}.vpk
+        DEPENDS vsvita.vpk)
 elseif(NOT VS_TOOLS_ONLY)
     find_package(SDL2 REQUIRED)
     find_package(OpenGL REQUIRED)
