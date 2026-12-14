@@ -31,7 +31,7 @@ sha256sum "$MAC/MacOS/MomodoraRUtM"    # 5c61dd3c19ff65908dbba87c54c04c5eb945f31
 git clone https://github.com/Botarguirix/MomodoraRUTMVita.git && cd MomodoraRUTMVita
 python tools/mixta/generar_logica.py "$MAC/MacOS/MomodoraRUtM"
 cmake -S runner -B build/vita -G Ninja -DCMAKE_TOOLCHAIN_FILE="$(cygpath -m "$VITASDK")/share/vita.toolchain.cmake"
-cmake --build build/vita      # ~15 min -> build/vita/MomodoraRUTMVita-1.1.0.vpk
+cmake --build build/vita      # ~15 min -> build/vita/MomodoraRUTMVita-1.1.1.vpk
 ```
 
 ## 4. Datos del juego / Game data

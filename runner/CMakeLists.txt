@@ -53,7 +53,7 @@ if(VITA)
     include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
     set(VITA_APP_NAME "Momodora RUtM")
     set(VITA_TITLEID "MOMO00003")
-    set(VITA_VERSION "01.10")
+    set(VITA_VERSION "01.11")
     # Momodora: logica traducida (work/mixta/gen) compilada para ARM. -Os (tamano) y sin vectorizar: NEON siempre es FZ
     # MOMO_GML_PREBUILT=ruta/libmomogml.a: usar la logica traducida ya compilada (tarda ~16 min en compilarse entera)
     if(MOMO_GML_PREBUILT)
@@ -110,7 +110,7 @@ if(VITA)
         vita_create_vpk(vsvita.vpk ${VITA_TITLEID} eboot.bin VERSION ${VITA_VERSION} NAME ${VITA_APP_NAME} ${FUENTES_VPK})
     endif()
     # Copia con el nombre publico: MomodoraRUTMVita-<version>.vpk (vsvita.vpk se queda para los scripts)
-    set(VS_VERSION_TEXTO "1.1.0")
+    set(VS_VERSION_TEXTO "1.1.1")
     add_custom_target(vpk_con_nombre ALL
         COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/vsvita.vpk ${CMAKE_CURRENT_BINARY_DIR}/MomodoraRUTMVita-${VS_VERSION_TEXTO}.vpk
         DEPENDS vsvita.vpk)

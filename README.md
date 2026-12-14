@@ -13,7 +13,7 @@ RDEIN,BOMBSERVICE y PLAYISM, Gracias por Tanto! Perdón por tan POCO!
 Port nativo para PS Vita de *Momodora: Reverie Under the Moonlight*. No es un emulador: usa un runner propio y la lógica del
 juego se genera en **tu PC, a partir de tu propia copia de Steam**.
 
-**Versión 1.1.0** · Estado: en desarrollo. Se juega en la Vita y la mayoría de las salas va a 60 fps (medido a 444 MHz); las más
+**Versión 1.1.1** · Estado: en desarrollo. Se juega en la Vita y la mayoría de las salas va a 60 fps (medido a 444 MHz); las más
 cargadas bajan de ahí.
 
 > ⚠️ **No hay VPK para descargar.** Lleva código derivado del juego, así que cada uno genera el suyo con el convertidor.
@@ -96,9 +96,15 @@ tamaño del texto. No tiene trucos ni da ventajas. Trae 15 fuentes libres y pued
 - **Master Quest** (x2, x3, x4): cada enemigo normal aparece varias veces, con copias de tipos al azar.
 - **Randomizer:** los enemigos normales cambian al azar (la misma semilla da siempre el mismo resultado). Los jefes, llaves y blasones no cambian.
 
-**Cambios de la 1.1.0:** los jefes ya no pierden vida solos (Arsonista, Lubella 2, Choir), las bombas de Lupiar caen en arco, 
-los acentos y la ñ salen bien, los logros se conservan al cerrar el juego y la muerte de la Reina lleva menos partículas 
-(esto último solo en builds con atajos, no en el VPK del convertidor).
+**Cambios de la 1.1.0 / 1.1.1:**
+- Jefes: ya no pierden vida solos (Arsonista, Lubella 2, Archpriestess Choir). Si un objeto tiene un evento propio contra un hijo, ya no se ejecuta también el del padre.
+- Bombas de los jefes (p. ej. Duquesa Lupiar): ahora siguen su arco, porque el runner entiende `gravity`, `gravity_direction` y `friction`.
+- Texto: acentos y ñ salen bien en español (las funciones de texto cuentan caracteres, no bytes).
+- Logros: se conservan al cerrar y abrir el juego.
+- Reina: la muerte suelta menos partículas (1 de cada 6). Solo en builds con atajos, no en el VPK del convertidor. Probado en la Vita a 56-57 fps; no se midió el pico de la pelea completa.
+- Modos nuevos: Master Quest y Randomizer (arriba). Master Quest x4 es pesado: ~20 fps en rmForest02, mejor x2 o x3 en salas con muchos enemigos.
+- El VPK compilado se llama `MomodoraRUTMVita-<versión>.vpk`.
+- Probado en la Vita: Boss Rush de 14 jefes sin pérdida de fotogramas relevante (0–1,2 %). Sin comprobar en la Vita: vida de Arsonista/Ero/Mag con jugador real y la primera pelea de Lubella.
 
 ### Proyecto 100 % "vibecoded"
 
@@ -131,7 +137,7 @@ PS Vita real. Puede haber errores que nadie haya revisado a mano.
 Native PS Vita port of *Momodora: Reverie Under the Moonlight*. Not an emulator: it uses a custom runner, and the game logic is
 generated **on your PC from your own Steam copy**.
 
-**Version 1.1.0** · Status: in development. Playable on the Vita; most rooms run at 60 fps (measured at 444 MHz), the busiest
+**Version 1.1.1** · Status: in development. Playable on the Vita; most rooms run at 60 fps (measured at 444 MHz), the busiest
 ones drop below that.
 
 > ⚠️ **There is no VPK to download.** It contains code derived from the game, so everyone builds their own with the converter.
@@ -166,11 +172,15 @@ back them up first.
 - **Master Quest** (x2, x3, x4): every normal enemy appears several times, with random-type copies.
 - **Randomizer:** normal enemies are swapped at random (same seed, same result). Bosses, keys and crests are unchanged.
 
-**1.1.0 changes:** bosses no longer lose health on their own (Arsonist, Lubella 2, Choir), Lupiar's bombs fall in an arc, 
-accents and ñ render correctly, achievements persist after closing the game, and the Queen's death spawns fewer particles 
-(the latter only in builds with shortcuts, not in the converter's VPK).
-15 bundled SIL OFL 1.1 fonts ([licences](runner/vita/fuentes/LICENCIAS_OFL.txt)); add your own `.ttf` files in
-`ux0:data/momodora/fuentes/`.
+**Changes in 1.1.0 / 1.1.1:**
+- Bosses no longer lose health on their own (Arsonist, Lubella 2, Archpriestess Choir). If an object has its own event against a child, the parent's event no longer runs too.
+- Boss bombs (e.g. Duchess Lupiar) follow their arc: the runner now supports `gravity`, `gravity_direction` and `friction`.
+- Text: accents and ñ render correctly in Spanish (text functions count characters, not bytes).
+- Achievements persist after closing and reopening the game.
+- Queen: her death spawns fewer particles (1 in 6). Only in builds with shortcuts, not in the converter's VPK. Tested on the Vita at 56-57 fps; the peak of the full fight was not measured.
+- New modes: Master Quest and Randomizer (above). Master Quest x4 is heavy: ~20 fps in rmForest02; prefer x2 or x3 in crowded rooms.
+- The built VPK is named `MomodoraRUTMVita-<version>.vpk`.
+- Vita-tested: 14-boss Boss Rush with no significant frame loss (0–1.2 %). Not checked on the Vita: Arsonist/Ero/Mag health with a real player, and the first Lubella fight.
 
 **100 % vibecoded:** all written by AI with Claude Code (**Opus 5.5** main model, **Sonnet 5.5** for the latest work, **Haiku 5.5**
 for sub-agents); the user directs and tests on real hardware.
