@@ -123,6 +123,7 @@ static void stopSampler(const char* path) {
 }
 #endif
 
+namespace vs { extern std::string gSaveDir; }   // debugtour.cpp
 int main(int argc, char** argv) {
     std::string dataDir = argc > 1 ? argv[1] : "build/vsdata";
     std::string gameDir = argc > 2 ? argv[2] : "C:/Program Files (x86)/Steam/steamapps/common/ValdisStoryAbyssalCity";
@@ -205,6 +206,7 @@ int main(int argc, char** argv) {
     }
     if (detSeed >= 0) { game.det = true; game.detSeed = (uint32_t)detSeed; }
     vs::gLangDirs = {saveDir + "/../lang", "lang"};   // traduccion: junto a las partidas o en la carpeta lang del repo
+    vs::gSaveDir = saveDir;   // ya durante game.init: el juego lee sus logros al arrancar (logros.cpp)
     if (!game.init(dataDir, gameDir, saveDir, err)) { std::printf("error: %s\n", err.c_str()); return 1; }
     vs::gFontOpen = pcFontOpen; vs::gFontGlyph = pcFontGlyph;
     vs::debugTourInit(game, saveDir);   // save/tour.txt, stress.txt, godmode

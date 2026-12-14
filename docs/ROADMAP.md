@@ -16,6 +16,14 @@ Leyenda: ✅ verificado EN LA VITA · 🖥️ solo probado en PC · ⬜ pendient
    Prueba mínima en PC: 2 eventos sobre una capa YYC en C, **26/26 comprobaciones idénticas**; 99,9 % de las funciones traducibles.
    Detalle: [RUTA_MIXTA.md](RUTA_MIXTA.md). Cifras de la ruta 1: [VIABILIDAD.md](VIABILIDAD.md).
 
+## Versión 1.1.0 (13-12-2026)
+
+- 🖥️ Colisiones: si un objeto tiene evento con un hijo, no se ejecuta el del padre (arregla la vida de Arsonista, Lubella 2 y Choir).
+- 🖥️ `gravity`, `gravity_direction` y `friction` (bombas de Lupiar en arco). 🖥️ Funciones de texto por caracteres UTF-8 (acentos, ñ).
+- 🖥️ Logros se conservan (se leían antes de conocer la carpeta de guardado).
+- 🖥️ Master Quest (x2–x4) y Randomizer de enemigos normales en MENU MODS.
+- ✅ Boss Rush en la Vita con la build nueva: 11 jefes sin pérdida de fotogramas relevante (0–1,2 %). ⬜ Sin medir en la Vita: muerte de la Reina (atajo: 1 de 6 partículas) y los modos nuevos.
+
 ## Convertidor en PC (1.0.1, 08-12-2026)
 
 - `CONVERTIR.bat` genera VPK y datos desde la copia del usuario. Probado en un clon limpio en PC; ese VPK sin atajos, sin probar en la Vita.

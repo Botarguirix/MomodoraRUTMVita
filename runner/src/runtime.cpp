@@ -128,6 +128,7 @@ void Game::perfFrame(double stepMs, double drawMs) {
 static const std::pair<const char*, int> kBuiltinVars[] = {
     {"x", BV_X}, {"y", BV_Y}, {"xprevious", BV_XPREV}, {"yprevious", BV_YPREV}, {"xstart", BV_XSTART}, {"ystart", BV_YSTART},
     {"hspeed", BV_HSPEED}, {"vspeed", BV_VSPEED}, {"speed", BV_SPEED}, {"direction", BV_DIRECTION},
+    {"gravity", BV_GRAVITY}, {"gravity_direction", BV_GRAVITY_DIRECTION}, {"friction", BV_FRICTION},
     {"image_index", BV_IMAGE_INDEX}, {"image_speed", BV_IMAGE_SPEED}, {"image_xscale", BV_XSCALE}, {"image_yscale", BV_YSCALE},
     {"image_angle", BV_ANGLE}, {"image_alpha", BV_ALPHA}, {"image_blend", BV_BLEND}, {"image_number", BV_IMAGE_NUMBER},
     {"sprite_index", BV_SPRITE_INDEX}, {"mask_index", BV_MASK_INDEX}, {"depth", BV_DEPTH}, {"visible", BV_VISIBLE},
@@ -397,6 +398,16 @@ bool Game::init(const std::string& dd, const std::string& gd, const std::string&
     return true;
 }
 
+// Choque de una instancia de obj con una de other (hijo, nieto... de varios objetivos): GMS solo lanza el evento del objetivo mas
+// cercano en la cadena de padres de other. La Arsonista tiene Collision con oDamageAll (resta vida) y uno vacio con oFire (hijo de
+// oDamageAll), para no quemarse con su propio fuego; Choir igual con oBombBlast. Lanzando los dos, esos jefes morian enseguida.
+int Game::collWinner(int obj, int other) {
+    uint64_t k = ((uint64_t)(uint32_t)obj << 32) | (uint32_t)other;
+    auto it = collWin.find(k); if (it != collWin.end()) return it->second;
+    int w = -1, cur = other, guard = 0;
+    while (cur >= 0 && cur < (int)d.objects.size() && guard++ < 64) { if (evTable[obj].count(evKey(EV_COLLISION, (uint32_t)cur))) { w = cur; break; } cur = d.objects[cur].parent; }
+    collWin[k] = w; return w;
+}
 EvRef Game::findEvent(int obj, int type, uint32_t sub) const {
     if (obj < 0) return {};
     if (type == EV_STEP && sub <= 2 && (size_t)obj < fastEv.size()) return fastEv[obj][sub];
@@ -947,6 +958,7 @@ bool Game::getBuiltin(int bv, Instance* i, int idx, Value& out) {
         case BV_XSTART: out = i->xstart; return true; case BV_YSTART: out = i->ystart; return true;
         case BV_HSPEED: out = i->hspeed; return true; case BV_VSPEED: out = i->vspeed; return true;
         case BV_SPEED: out = i->speed; return true; case BV_DIRECTION: out = i->direction; return true;
+        case BV_GRAVITY: out = i->gravity; return true; case BV_GRAVITY_DIRECTION: out = i->gravity_direction; return true; case BV_FRICTION: out = i->friction; return true;
         case BV_IMAGE_INDEX: out = i->image_index; return true; case BV_IMAGE_SPEED: out = i->image_speed; return true;
         case BV_XSCALE: out = i->xscale; return true; case BV_YSCALE: out = i->yscale; return true;
         case BV_ANGLE: out = i->angle; return true; case BV_ALPHA: out = i->alpha; return true;
@@ -1004,6 +1016,8 @@ bool Game::setBuiltin(int bv, Instance* i, int idx, const Value& v) {
         case BV_VSPEED: i->setVspeed((float)v.num()); return true;
         case BV_SPEED: i->setSpeed((float)v.num()); return true;
         case BV_DIRECTION: i->setDirection((float)v.num()); return true;
+        case BV_GRAVITY: i->gravity = (float)v.num(); return true; case BV_GRAVITY_DIRECTION: i->gravity_direction = (float)v.num(); return true;
+        case BV_FRICTION: i->friction = (float)v.num(); return true;
         case BV_IMAGE_INDEX: i->image_index = v.num(); return true; case BV_IMAGE_SPEED: i->image_speed = v.num(); return true;
         case BV_XSCALE: i->xscale = v.num(); gGeomEpoch++; geomTouchObj(i->obj); return true; case BV_YSCALE: i->yscale = v.num(); gGeomEpoch++; geomTouchObj(i->obj); return true;
         case BV_ANGLE: i->angle = v.num(); gGeomEpoch++; geomTouchObj(i->obj); return true; case BV_ALPHA: i->alpha = v.num(); return true;
@@ -1137,11 +1151,13 @@ void Game::gotoRoom(int r, bool first) {
     for (auto& ri : rm.insts) {
         // no duplicar instancias persistentes que ya existen
         if (ri.obj >= 0 && findInstance((int)ri.id)) continue;
-        Instance* i = createInstance(ri.x, ri.y, ri.obj, false, (int)ri.id);
+        const int ob = modosObjeto(*this, ri.obj, r, (int)ri.id);   // Randomizer (MODS): otro enemigo en su lugar
+        Instance* i = createInstance(ri.x, ri.y, ob, false, (int)ri.id);
         if (!i) continue;
         i->xscale = ri.sx; i->yscale = ri.sy; i->angle = ri.rot; i->blend = ri.color & 0xFFFFFF; geomTouchObj(i->obj);
-        created.push_back({i, ri.code});
+        created.push_back({i, ob == ri.obj ? ri.code : -1});   // el codigo de creacion es del objeto original
     }
+    modosCopias(*this, created, r);   // Master Quest (MODS): mas enemigos
     tC = profNow();
     for (auto& [i, code] : created) {
         fireEvent(i, EV_CREATE, 0);
@@ -1429,6 +1445,7 @@ void Game::step() {
     // movimiento (GMS 1.4: primero el path y su evento de fin, luego hspeed/vspeed)
     for (Instance* i : list) {
         if (!i->alive) continue;
+        if (i->gravity != 0 || i->friction != 0) i->adaptSpeed();
         if (i->path_index >= 0 && adaptPath(i)) { fireEvent(i, EV_OTHER, OTHER_ENDOFPATH); if (!i->alive) continue; }
         if (i->hspeed != 0 || i->vspeed != 0) { i->x += i->hspeed; i->y += i->vspeed; geomTouchObj(i->obj); }
     }
@@ -1486,6 +1503,8 @@ void Game::step() {
             const int nSpr = (int)sprites.size();
             auto test = [&](Instance* o) {
                 if (o == i || !o->alive || !i->alive) return;
+                static const bool colTodos = std::getenv("VS_COLTODOS") != nullptr;   // comparar: como antes (todos los eventos)
+                if (!colTodos && o->obj != target && collWinner(i->obj, o->obj) != target) return;   // otro evento mas concreto atiende a este hijo
                 {   // descarte rapido por distancia entre origenes (antes de calcular cajas)
                     if (iEp != gGeomEpoch) {
                         iEp = gGeomEpoch; int mi = maskOf(i); iOk = mi >= 0 && mi < nSpr;

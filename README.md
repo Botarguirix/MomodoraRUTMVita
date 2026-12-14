@@ -11,7 +11,7 @@ RDEIN,BOMBSERVICE y PLAYISM, Gracias por Tanto! Perdón por tan POCO!
 Port nativo para PS Vita de *Momodora: Reverie Under the Moonlight*. No es un emulador: usa un runner propio y la lógica del
 juego se genera en **tu PC, a partir de tu propia copia de Steam**.
 
-**Versión 1.0.1** · Estado: en desarrollo. Se juega en la Vita y la mayoría de las salas va a 60 fps (medido a 444 MHz); las más
+**Versión 1.1.0** · Estado: en desarrollo. Se juega en la Vita y la mayoría de las salas va a 60 fps (medido a 444 MHz); las más
 cargadas bajan de ahí.
 
 > ⚠️ **No hay VPK para descargar.** Lleva código derivado del juego, así que cada uno genera el suyo con el convertidor.
@@ -90,6 +90,14 @@ Puedes poner cada acción en el botón que quieras: △ en la pantalla de contro
 tamaño del texto. No tiene trucos ni da ventajas. Trae 15 fuentes libres y puedes añadir tus `.ttf` (hasta 2 MB) en
 `ux0:data/momodora/fuentes/`. Algunas se leen mal en tamaño pequeño.
 
+**Modos nuevos (MENU MODS, se aplican al entrar en la siguiente sala):**
+- **Master Quest** (x2, x3, x4): cada enemigo normal aparece varias veces, con copias de tipos al azar.
+- **Randomizer:** los enemigos normales cambian al azar (la misma semilla da siempre el mismo resultado). Los jefes, llaves y blasones no cambian.
+
+**Cambios de la 1.1.0:** los jefes ya no pierden vida solos (Arsonista, Lubella 2, Choir), las bombas de Lupiar caen en arco, 
+los acentos y la ñ salen bien, los logros se conservan al cerrar el juego y la muerte de la Reina lleva menos partículas 
+(esto último solo en builds con atajos, no en el VPK del convertidor).
+
 ### Proyecto 100 % "vibecoded"
 
 Todo (código, herramientas, pruebas y documentación) lo ha escrito una IA con Claude Code. El usuario dirige y prueba en una
@@ -119,7 +127,7 @@ PS Vita real. Puede haber errores que nadie haya revisado a mano.
 Native PS Vita port of *Momodora: Reverie Under the Moonlight*. Not an emulator: it uses a custom runner, and the game logic is
 generated **on your PC from your own Steam copy**.
 
-**Version 1.0.1** · Status: in development. Playable on the Vita; most rooms run at 60 fps (measured at 444 MHz), the busiest
+**Version 1.1.0** · Status: in development. Playable on the Vita; most rooms run at 60 fps (measured at 444 MHz), the busiest
 ones drop below that.
 
 > ⚠️ **There is no VPK to download.** It contains code derived from the game, so everyone builds their own with the converter.
@@ -149,6 +157,14 @@ in busy rooms and boss fights. For personal use only. Updating: convert again an
 back them up first.
 
 **MODS menu** (SELECT + L + R): performance overlay, boss barriers and orbs, leaves on hit, font and text size. No cheats.
+
+**New modes (MODS menu, applied when you enter the next room):**
+- **Master Quest** (x2, x3, x4): every normal enemy appears several times, with random-type copies.
+- **Randomizer:** normal enemies are swapped at random (same seed, same result). Bosses, keys and crests are unchanged.
+
+**1.1.0 changes:** bosses no longer lose health on their own (Arsonist, Lubella 2, Choir), Lupiar's bombs fall in an arc, 
+accents and ñ render correctly, achievements persist after closing the game, and the Queen's death spawns fewer particles 
+(the latter only in builds with shortcuts, not in the converter's VPK).
 15 bundled SIL OFL 1.1 fonts ([licences](runner/vita/fuentes/LICENCIAS_OFL.txt)); add your own `.ttf` files in
 `ux0:data/momodora/fuentes/`.
 

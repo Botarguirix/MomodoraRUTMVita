@@ -32,7 +32,7 @@ set(CORE_SRC
     src/vsd.cpp src/vm.cpp src/runtime.cpp
     src/fn_core.cpp src/fn_draw.cpp src/fn_audio.cpp src/particles.cpp
     src/gfx.cpp src/audio.cpp src/bgio.cpp
-    src/convert.cpp src/convert_vsd.cpp src/stbimpl.cpp src/debugtour.cpp src/lang.cpp src/bossrush.cpp src/logros.cpp src/vaot.cpp
+    src/convert.cpp src/convert_vsd.cpp src/stbimpl.cpp src/debugtour.cpp src/lang.cpp src/bossrush.cpp src/logros.cpp src/modos.cpp src/vaot.cpp
     src/yyc.cpp src/fn_momo.cpp)
 # Momodora (ruta mixta): logica YYC traducida desde el ejecutable de Mac (tools/mixta/xlall.py -> work/mixta/gen/libgml.a)
 set(MOMO_GML_LIB "${CMAKE_SOURCE_DIR}/../work/mixta/gen/libgml.a" CACHE FILEPATH "Biblioteca con la logica traducida")
@@ -53,7 +53,7 @@ if(VITA)
     include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
     set(VITA_APP_NAME "Momodora RUtM")
     set(VITA_TITLEID "MOMO00003")
-    set(VITA_VERSION "01.01")
+    set(VITA_VERSION "01.10")
     # Momodora: logica traducida (work/mixta/gen) compilada para ARM. -Os (tamano) y sin vectorizar: NEON siempre es FZ
     # MOMO_GML_PREBUILT=ruta/libmomogml.a: usar la logica traducida ya compilada (tarda ~16 min en compilarse entera)
     if(MOMO_GML_PREBUILT)

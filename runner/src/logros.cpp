@@ -43,7 +43,9 @@ std::map<std::string, int> gHave, gStats;
 bool gLoaded = false;
 std::string path() { return gSaveDir + "/logros.ini"; }
 void load() {
-    if (gLoaded) return;
+    // El juego pregunta por los logros en su inicializacion, antes de debugTourInit: sin carpeta se leia "/logros.ini",
+    // no habia nada, el juego volvia a dar ACH_MAP y save() pisaba el archivo con ese solo logro (se perdian al reiniciar).
+    if (gLoaded || gSaveDir.empty()) return;
     gLoaded = true;
     std::string text; if (!bgio::read(path(), text)) return;
     size_t p = 0;
@@ -57,6 +59,8 @@ void load() {
     }
 }
 void save() {
+    load();
+    if (!gLoaded) return;   // sin carpeta de partidas todavia: no se escribe (lo ganado queda en memoria y se guarda con el siguiente)
     std::string o = "; Logros locales\n";
     for (auto& [k, v] : gHave) if (v) o += k + "=1\n";
     for (auto& [k, v] : gStats) o += "stat." + k + "=" + std::to_string(v) + "\n";

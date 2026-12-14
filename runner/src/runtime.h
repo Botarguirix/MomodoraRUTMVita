@@ -82,6 +82,12 @@ struct Instance {
         direction = d < 360.0f ? d : (float)std::fmod((double)d, 360.0); setSpeedDir();   // aqui d >= 0; fmod(d, 360) = d en [0, 360)
     }
     void setSpeed(float s) { if (speed == s) return; speed = s; setSpeedDir(); }
+    // gravedad y friccion integradas (GMS 1.4: antes del path y de sumar hspeed/vspeed). Las bombas de Lupiar caen en arco con ellas
+    float gravity = 0, gravity_direction = 270, friction = 0;
+    void adaptSpeed() {
+        if (friction != 0) { float ns = speed > 0 ? speed - friction : speed + friction; if ((speed > 0 && ns < 0) || (speed < 0 && ns > 0)) ns = 0; setSpeed(ns); }
+        if (gravity != 0) { float r = gravity_direction * 0.017453292f; hspeed = snapI(hspeed + std::cos(r) * gravity); vspeed = snapI(vspeed - std::sin(r) * gravity); setHV(); }
+    }
     void setHspeed(float h) { if (hspeed == h) return; hspeed = h; setHV(); }
     void setVspeed(float v) { if (vspeed == v) return; vspeed = v; setHV(); }
 };
@@ -126,6 +132,7 @@ enum BV : int { BV_NONE = 0,
     BV_SPRITE_INDEX, BV_MASK_INDEX, BV_DEPTH, BV_VISIBLE, BV_PERSISTENT, BV_OBJECT_INDEX, BV_ID, BV_ALARM,
     BV_BBOX_LEFT, BV_BBOX_RIGHT, BV_BBOX_TOP, BV_BBOX_BOTTOM, BV_SOLID, BV_XSTART, BV_YSTART,
     BV_SPRITE_WIDTH, BV_SPRITE_HEIGHT,
+    BV_GRAVITY, BV_GRAVITY_DIRECTION, BV_FRICTION,
     BV_PATH_INDEX, BV_PATH_POSITION, BV_PATH_POSITIONPREV, BV_PATH_SPEED, BV_PATH_SCALE, BV_PATH_ORIENTATION, BV_PATH_ENDACTION,
     // globales
     BV_ROOM, BV_ROOM_WIDTH, BV_ROOM_HEIGHT, BV_ROOM_SPEED, BV_ROOM_PERSISTENT,
@@ -222,6 +229,8 @@ public:
     std::vector<std::vector<int>> collisionPairs;             // por objeto: objetos con evento de colision
     static uint64_t evKey(int t, uint32_t s) { return ((uint64_t)t << 32) | s; }
     EvRef findEvent(int obj, int type, uint32_t sub) const;
+    std::unordered_map<uint64_t, int> collWin;   // (objeto, objeto del otro) -> objetivo cuyo evento de choque se lanza
+    int collWinner(int obj, int other);
     bool eventBlocked(const Instance* inst, int type) const;   // GMS 1.4: eventos con cambio de sala pendiente
     bool fireEvent(Instance* inst, int type, uint32_t sub, Instance* other = nullptr);
     bool fireEventOwner(Instance* inst, int owner, int type, uint32_t sub, Instance* other);

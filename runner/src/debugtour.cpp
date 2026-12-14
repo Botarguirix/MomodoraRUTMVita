@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <string>
 #include <vector>
 #include <cstdlib>
@@ -729,7 +730,7 @@ int gLogroResetArm = 0;   // C_LOGROS: el primer X pide confirmacion, el segundo
 // Momodora: solo las opciones que tienen sentido en este juego
 bool itemVisible(int k) { return !gMomoDraw || k == C_PERF || k == C_FOG || k == C_ORBES || k == C_HOJAS || k == C_FONT || k == C_TSIZE || k == C_CLOSE; }
 int stepSel(int sel, int d) { for (int i = 0; i < C_COUNT; i++) { sel = (sel + d + C_COUNT) % C_COUNT; if (itemVisible(sel)) return sel; } return sel; }
-enum { M_LANG, M_FONT, M_TSIZE, M_ICONS, M_TOUCH, M_HUD, M_LOGROS, M_CLOSE, M_COUNT };
+enum { M_LANG, M_FONT, M_TSIZE, M_ICONS, M_TOUCH, M_HUD, M_MQ, M_RND, M_LOGROS, M_CLOSE, M_COUNT };
 bool gLogroList = false; int gLogroTop = 0;   // lista de logros (MODS -> Logros)
 const int kTsizeSteps[] = {100, 90, 80, 70};
 
@@ -751,6 +752,9 @@ void modsLoad() {
         else if (s == "barreras") gMods.fog = std::max(0, std::min(4, v));
         else if (s == "orbes") gMods.orbes = std::max(0, std::min(1, v));
         else if (s == "hojas") gMods.hojas = std::max(0, std::min(2, v));
+        else if (s == "masterquest") gMods.mq = v >= 2 && v <= 4 ? v : 0;
+        else if (s == "randomizer") gMods.rnd = v ? 1 : 0;
+        else if (s == "semilla") gMods.semilla = v;
         else if (s == "mando1" || s == "mando2") {   // 1 y el boton de cada accion (1025431); solo si estan los seis
             int m[6], vistos = 0, r = v; for (int k = 5; k >= 0; k--) { m[k] = r % 10; r /= 10; if (m[k] < 6) vistos |= 1 << m[k]; }
             if (r == 1 && vistos == 63) std::copy(m, m + 6, gMods.mando[s == "mando2"]);
@@ -763,6 +767,7 @@ void modsSave() {
     if (FILE* f = std::fopen((gSaveDir + "/mods.ini").c_str(), "w")) {
         std::fprintf(f, "lang=%d\nfont=%d\ntsize=%d\nicons=%d\ntouch=%d\nhud=%d\nbarreras=%d\norbes=%d\nhojas=%d\n", gMods.lang, gMods.font, gMods.tsize, gMods.icons, gMods.touch, gMods.hud, gMods.fog, gMods.orbes, gMods.hojas);
         for (int t = 0; t < 2; t++) { int v = 1; for (int b : gMods.mando[t]) v = v * 10 + b; std::fprintf(f, "mando%d=%d\n", t + 1, v); }
+        std::fprintf(f, "masterquest=%d\nrandomizer=%d\nsemilla=%d\n", gMods.mq, gMods.rnd, gMods.semilla);
         std::fclose(f);
     }
     logf("[mods] lang=%d font=%d tsize=%d icons=%d touch=%d hud=%d\n", gMods.lang, gMods.font, gMods.tsize, gMods.icons, gMods.touch, gMods.hud);
@@ -851,6 +856,8 @@ std::string modLabel(int k) {
         }
         case M_LOGROS: return "Logros: " + std::to_string(logrosHechos()) + " de " + std::to_string(logrosTotal()) + "  (pausa > Opciones > Logros)";
         case M_HUD: return std::string("HUD: < ") + std::to_string(gMods.hud) + " % >" + (gMods.hud == 100 ? " (original)" : "");
+        case M_MQ: return std::string("Master Quest: < ") + (gMods.mq ? "x" + std::to_string(gMods.mq) : std::string("No / Off")) + " >";
+        case M_RND: return std::string("Randomizer: < ") + (gMods.rnd ? "Sí / On" : "No / Off") + " >";
         default: return "Cerrar / Close";
     }
 }
@@ -863,6 +870,10 @@ void modActivate(Game& g, int k, int dir) {
         case M_ICONS: gMods.icons ^= 1; break;
         case M_TOUCH: gMods.touch = (gMods.touch + d + 3) % 3; break;
         case M_HUD: { int i = 0; while (i < 4 && kHudSteps[i] != gMods.hud) i++; i = (i + d + 5) % 5; gMods.hud = kHudSteps[i]; gHudPercent = gMods.hud; break; }
+        case M_MQ: { const int v[4] = {0, 2, 3, 4}; int i = 0; while (i < 3 && v[i] != gMods.mq) i++; gMods.mq = v[(i + d + 4) % 4];
+            say(gMods.lang ? "Master Quest: se aplica al entrar en la siguiente sala" : "Master Quest: applies from the next room"); break; }
+        case M_RND: gMods.rnd ^= 1; if (gMods.rnd && !gMods.semilla) gMods.semilla = (int)(std::time(nullptr) & 0x7fffffff);
+            say(gMods.lang ? "Randomizer: se aplica al entrar en la siguiente sala" : "Randomizer: applies from the next room"); break;
         case M_LOGROS: return;   // la lista esta en el juego: pausa > Mapa/Opc. > Logros (logros.cpp)
         case M_CLOSE: if (dir == 0) { gMenuOpen = false; gBlockInput = true; } return;
     }

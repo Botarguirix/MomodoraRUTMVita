@@ -323,6 +323,7 @@ static bool vitaFontGlyph(uint32_t cp, std::vector<uint8_t>& alpha, int& w, int&
     return true;
 }
 
+namespace vs { extern std::string gSaveDir; }   // debugtour.cpp
 int main(int, char**) {
     sceIoMkdir("ux0:data/momodora", 0777); sceIoMkdir("ux0:data/momodora/save", 0777);
     // La Vita arranca con FPSCR = FZ + DN: la logica traducida necesita IEEE completo (denormales y NaN como en x86)
@@ -378,6 +379,7 @@ int main(int, char**) {
     if (sceIoGetstat(vs::gYycExe.c_str(), &st) < 0) { showError("Falta el ejecutable de Mac de Momodora en\nux0:data/momodora/MomodoraRUtM"); sceKernelExitProcess(0); return 0; }
     { SceIoStat sst; if (sceIoGetstat((saveDir + "/sinatajos").c_str(), &sst) >= 0) vs::gYycSinAtajos = true; }   // atajos nativos desactivados (comparar)
     if (vs::testFileExists(saveDir, "sincachefog")) setenv("VS_SINCACHEFOG", "1", 1);   // comparar: barreras de jefe sin repetir los quads grabados
+    vs::gSaveDir = saveDir;   // ya durante game.init: el juego lee sus logros al arrancar (logros.cpp)
     if (!game.init(dataDir, gameDir, saveDir, err)) { showError("Error al iniciar: " + err); bgio::flush(); sceKernelExitProcess(0); return 0; }
     if (!gRespaldoMsg.empty()) vs::logf("%s%c", gRespaldoMsg.c_str(), 10);
     if (vs::gMomoDraw) vs::momoPreloadShaders(game);   // shaders al arrancar, no en la primera sala (~5 s en la Vita)

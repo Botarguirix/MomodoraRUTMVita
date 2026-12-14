@@ -2,9 +2,11 @@
 #pragma once
 #include <cstdint>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace vs {
-class Game;
+class Game; struct Instance;
 void debugTourInit(Game& g, const std::string& saveDir);
 void debugTourBeforeStep(Game& g);
 void debugTourAfterFrame(Game& g, double stepMs, double drawMs, double frameMs);   // frameMs = tiempo real entre frames
@@ -29,7 +31,11 @@ struct ModsCfg {
     int mando[2][6] = {{0, 2, 5, 4, 3, 1}, {0, 2, 1, 4, 3, 5}};
     int hojas = 1;   // hojas al acertar un golpe (TRUCOS): 0 original (9), 1 menos (4), 2 minimas (2)
     int hud = 50;    // tamano del HUD en % (9.4): 100 original, 50 por defecto (pedido del usuario: al menos 50 % mas pequeno)
+    // modos de juego (modos.cpp, 13-12): Master Quest 0 apagado, 2/3/4 enemigos por cada uno; Randomizer 0/1; semilla del azar
+    int mq = 0, rnd = 0, semilla = 0;
 };
+int modosObjeto(Game& g, int obj, int room, int instId);   // modos.cpp
+void modosCopias(Game& g, std::vector<std::pair<Instance*, int>>& creadas, int room);
 extern ModsCfg gMods;
 bool fichaControles(int tipo);   // el juego va a dibujar su ficha de teclado o mando: true = la sustituye la de la Vita (controles.png)
 void fichaIconos(int tipo);

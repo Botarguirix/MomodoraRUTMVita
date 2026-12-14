@@ -49,14 +49,16 @@ VS_FN(date_get_hour) { double d = a[0].num(); double f = d - std::floor(d); retu
 VS_FN(date_get_minute) { double d = a[0].num(); double f = d - std::floor(d); return Value(std::fmod(std::floor(f * 1440), 60.0)); }
 
 // ------------------------------------------------------------------ cadenas (indices desde 1, como GMS)
+size_t utf8Pos(const std::string& s, long n); long utf8Len(const std::string& s);   // fn_core.cpp: posiciones en letras, como GMS
 VS_FN(string_char_at) {
     const std::string s = a[0].toString(); int i = a[1].ival();
-    if (i < 1 || i > (int)s.size()) return Value::str("");
-    return Value::str(s.substr(i - 1, 1));
+    if (i < 1) return Value::str("");
+    size_t b = utf8Pos(s, i - 1); if (b >= s.size()) return Value::str("");
+    return Value::str(s.substr(b, utf8Pos(s, i) - b));
 }
 VS_FN(string_pos) {
     std::string sub = a[0].toString(), s = a[1].toString();
-    size_t p = s.find(sub); return Value(p == std::string::npos ? 0.0 : (double)(p + 1));
+    size_t p = s.find(sub); return Value(p == std::string::npos ? 0.0 : (double)(utf8Len(s.substr(0, p)) + 1));
 }
 VS_FN(string_count) {
     std::string sub = a[0].toString(), s = a[1].toString(); if (sub.empty()) return Value(0.0);
@@ -65,8 +67,9 @@ VS_FN(string_count) {
 }
 VS_FN(string_delete) {
     std::string s = a[0].toString(); int i = a[1].ival() - 1, cnt = a[2].ival();
-    if (i < 0 || i >= (int)s.size() || cnt <= 0) return Value::str(s);
-    s.erase(i, cnt); return Value::str(s);
+    if (i < 0 || cnt <= 0) return Value::str(s);
+    size_t b = utf8Pos(s, i); if (b >= s.size()) return Value::str(s);
+    s.erase(b, utf8Pos(s, (long)i + cnt) - b); return Value::str(s);
 }
 VS_FN(string_width) { return Value(momoTextWidth(g, a[0].toString())); }
 VS_FN(string_height_ext) { return Value(momoTextHeight(g, a[0].toString(), a[1].num(), a[2].num())); }

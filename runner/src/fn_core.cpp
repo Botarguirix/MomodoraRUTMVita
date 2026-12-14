@@ -30,12 +30,22 @@ VS_FN(point_distance) { double dx = a[2].num() - a[0].num(), dy = a[3].num() - a
 VS_FN(make_color_rgb) { return Value((double)((a[0].ival() & 255) | ((a[1].ival() & 255) << 8) | ((a[2].ival() & 255) << 16))); }
 
 VS_FN(string) { return Value::str(a[0].toString()); }
-VS_FN(string_length) { return Value((double)a[0].toString().size()); }
+// Cadenas en UTF-8 y posiciones en letras, como GMS: el texto en espanol del juego (language/es) trae tildes y enies
+// de dos bytes. Contando bytes, el efecto maquina de escribir y las letras que se dibujan una a una partian esas letras.
+// utf8Pos: byte donde empieza la letra n (0 = la primera; s.size() si no hay tantas)
+size_t utf8Pos(const std::string& s, long n) {
+    size_t i = 0;
+    for (; i < s.size() && n > 0; n--) { i++; while (i < s.size() && ((unsigned char)s[i] & 0xC0) == 0x80) i++; }
+    return i;
+}
+long utf8Len(const std::string& s) { long n = 0; for (unsigned char c : s) if ((c & 0xC0) != 0x80) n++; return n; }
+VS_FN(string_length) { return Value((double)utf8Len(a[0].toString())); }
 VS_FN(string_copy) {
     std::string s = a[0].toString(); int idx = a[1].ival() - 1, cnt = a[2].ival();
     if (idx < 0) idx = 0;
-    if (idx >= (int)s.size() || cnt <= 0) return Value::str("");
-    return Value::str(s.substr(idx, cnt));
+    if (cnt <= 0) return Value::str("");
+    size_t b = utf8Pos(s, idx); if (b >= s.size()) return Value::str("");
+    return Value::str(s.substr(b, utf8Pos(s, (long)idx + cnt) - b));
 }
 VS_FN(string_repeat) { std::string s = a[0].toString(), r; int k = a[1].ival(); for (int i = 0; i < k; i++) r += s; return Value::str(r); }
 VS_FN(string_replace) {
