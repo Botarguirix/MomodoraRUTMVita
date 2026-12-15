@@ -13,7 +13,7 @@ RDEIN,BOMBSERVICE y PLAYISM, Gracias por Tanto! Perdón por tan POCO!
 Port nativo para PS Vita de *Momodora: Reverie Under the Moonlight*. No es un emulador: usa un runner propio y la lógica del
 juego se genera en **tu PC, a partir de tu propia copia de Steam**.
 
-**Versión 1.1.1** · Estado: en desarrollo. Se juega en la Vita y la mayoría de las salas va a 60 fps (medido a 444 MHz); las más
+**Versión 1.2.0** · Estado: en desarrollo. Se juega en la Vita y la mayoría de las salas va a 60 fps (medido a 444 MHz); las más
 cargadas bajan de ahí.
 
 > ⚠️ **No hay VPK para descargar.** Lleva código derivado del juego, así que cada uno genera el suyo con el convertidor.
@@ -64,6 +64,12 @@ ux0:data/momodora/save/     tus partidas (se crea sola)
 ⚠️ El VPK que genera el convertidor **aún no se ha probado en la Vita**, y como no lleva los atajos de rendimiento privados,
 irá más lento en salas cargadas y jefes. Lo generado es **solo para uso personal**.
 
+**Alternativa sin convertidor en el PC (1.2.0):** la propia Vita puede preparar los datos. Copia tu `game.ios` de la versión
+Mac (unos 27 MB) y los archivos de la carpeta `Resources` del depósito a `ux0:data/momodora/game/`, es decir, `game.ios`,
+`game.ini`, `language/`, `music/` y `scripts/`. Instala el VPK y ábrelo: al primer arranque convierte los datos (unos minutos,
+no cierres la app). Sigue necesitando `MomodoraRUtM` (el ejecutable de Mac) en `ux0:data/momodora/`. **Probado solo hasta la
+pantalla de título**; partidas, sonido y guardados sin comprobar en la Vita.
+
 **Actualizar:** vuelve a convertir e instala el VPK encima. Tus partidas no se tocan, pero haz una copia antes.
 
 ### Si algo falla
@@ -74,6 +80,7 @@ irá más lento en salas cargadas y jefes. Lo generado es **solo para uso person
 | «Falta el ejecutable de Mac» | Falta `ux0:data/momodora/MomodoraRUtM` |
 | Se cierra al abrir o pantalla negra | Revisa `ur0:data/libshacccg.suprx` y «Unsafe homebrew» |
 | Los textos salen en blanco | Falta `ux0:data/momodora/game/language/` |
+| «No se pudieron preparar los datos del juego» | Revisa que `ux0:data/momodora/game/game.ios` sea el de Mac |
 
 ### Controles
 
@@ -95,6 +102,9 @@ tamaño del texto. No tiene trucos ni da ventajas. Trae 15 fuentes libres y pued
 **Modos nuevos (MENU MODS, se aplican al entrar en la siguiente sala):**
 - **Master Quest** (x2, x3, x4): cada enemigo normal aparece varias veces, con copias de tipos al azar.
 - **Randomizer:** los enemigos normales cambian al azar (la misma semilla da siempre el mismo resultado). Los jefes, llaves y blasones no cambian.
+
+**Cambios de la 1.2.0:**
+- La Vita puede convertir los datos ella misma a partir de `game.ios` (ver «Alternativa» arriba). Antes había que hacerlo en el PC.
 
 **Cambios de la 1.1.0 / 1.1.1:**
 - Jefes: ya no pierden vida solos (Arsonista, Lubella 2, Archpriestess Choir). Si un objeto tiene un evento propio contra un hijo, ya no se ejecuta también el del padre.
@@ -137,7 +147,7 @@ PS Vita real. Puede haber errores que nadie haya revisado a mano.
 Native PS Vita port of *Momodora: Reverie Under the Moonlight*. Not an emulator: it uses a custom runner, and the game logic is
 generated **on your PC from your own Steam copy**.
 
-**Version 1.1.1** · Status: in development. Playable on the Vita; most rooms run at 60 fps (measured at 444 MHz), the busiest
+**Version 1.2.0** · Status: in development. Playable on the Vita; most rooms run at 60 fps (measured at 444 MHz), the busiest
 ones drop below that.
 
 > ⚠️ **There is no VPK to download.** It contains code derived from the game, so everyone builds their own with the converter.
@@ -166,11 +176,20 @@ your depot, translates, builds and converts the data; the first run takes an hou
 in busy rooms and boss fights. For personal use only. Updating: convert again and install over the old one; saves are kept, but
 back them up first.
 
+**Alternative without converting on the PC (1.2.0):** the Vita can prepare the data itself. Copy your Mac `game.ios` (about
+27 MB) and the files from the depot's `Resources` folder into `ux0:data/momodora/game/`: `game.ios`, `game.ini`, `language/`,
+`music/` and `scripts/`. Install the VPK and launch it: on the first start it converts the data (a few minutes; do not close
+the app). It still needs `MomodoraRUtM` (the Mac executable) in `ux0:data/momodora/`. **Tested only up to the title screen**;
+gameplay, sound and saves not yet checked on the Vita.
+
 **MODS menu** (SELECT + L + R): performance overlay, boss barriers and orbs, leaves on hit, font and text size. No cheats.
 
 **New modes (MODS menu, applied when you enter the next room):**
 - **Master Quest** (x2, x3, x4): every normal enemy appears several times, with random-type copies.
 - **Randomizer:** normal enemies are swapped at random (same seed, same result). Bosses, keys and crests are unchanged.
+
+**Changes in 1.2.0:**
+- The Vita can convert the data itself from `game.ios` (see "Alternative" above). Before, this had to be done on the PC.
 
 **Changes in 1.1.0 / 1.1.1:**
 - Bosses no longer lose health on their own (Arsonist, Lubella 2, Archpriestess Choir). If an object has its own event against a child, the parent's event no longer runs too.

@@ -277,6 +277,59 @@ bool upgradeVdx(const std::string& vsdataDir, const std::string& gameDir, const 
     return true;
 }
 
+// Shaders (chunk SHDR de data.win / game.ios) -> vsdata/shaders/N.{esv,esf,glv,glf}. Igual que tools/mixta/exportar_shaders.py,
+// pero leyendo por fseek (el archivo pesa decenas de MB).
+static bool leerU32(FILE* f, uint64_t pos, uint32_t& v) {
+    uint8_t b[4];
+    if (std::fseek(f, (long)pos, SEEK_SET) != 0 || std::fread(b, 1, 4, f) != 4) return false;
+    v = (uint32_t)b[0] | ((uint32_t)b[1] << 8) | ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24);
+    return true;
+}
+static bool leerCadena(FILE* f, uint64_t pos, std::string& out) {
+    out.clear();
+    if (std::fseek(f, (long)pos, SEEK_SET) != 0) return false;
+    for (int i = 0; i < (1 << 20); i++) { int c = std::fgetc(f); if (c == EOF) return false; if (c == 0) return true; out.push_back((char)c); }
+    return false;
+}
+static bool exportarShaders(const std::string& dataWin, const std::string& vsdata, std::string& err) {
+    FILE* f = std::fopen(dataWin.c_str(), "rb");
+    if (!f) { err = "no se puede leer " + dataWin; return false; }
+    uint8_t hd[8];
+    if (std::fread(hd, 1, 8, f) != 8 || std::memcmp(hd, "FORM", 4) != 0) { std::fclose(f); err = "no es un FORM de GameMaker"; return false; }
+    uint32_t total = (uint32_t)hd[4] | ((uint32_t)hd[5] << 8) | ((uint32_t)hd[6] << 16) | ((uint32_t)hd[7] << 24);
+    uint64_t end = 8 + (uint64_t)total, off = 8;
+    uint64_t shdr = 0; uint32_t shdrSize = 0;
+    while (off + 8 <= end) {
+        uint8_t ch[8];
+        if (std::fseek(f, (long)off, SEEK_SET) != 0 || std::fread(ch, 1, 8, f) != 8) break;
+        uint32_t sz = (uint32_t)ch[4] | ((uint32_t)ch[5] << 8) | ((uint32_t)ch[6] << 16) | ((uint32_t)ch[7] << 24);
+        if (std::memcmp(ch, "SHDR", 4) == 0) { shdr = off + 8; shdrSize = sz; break; }
+        off += 8 + (uint64_t)sz;
+    }
+    if (!shdr) { std::fclose(f); err = "no hay chunk SHDR"; return false; }
+    uint32_t n = 0;
+    if (!leerU32(f, shdr, n) || n > 100000) { std::fclose(f); err = "SHDR ilegible"; return false; }
+    (void)shdrSize;
+    makeDir(vsdata + "/shaders");
+    static const char* exts[4] = {"esv", "esf", "glv", "glf"};
+    for (uint32_t k = 0; k < n; k++) {
+        uint32_t p = 0;
+        if (!leerU32(f, shdr + 4 + 4ull * k, p)) { std::fclose(f); err = "SHDR ilegible"; return false; }
+        for (int i = 0; i < 4; i++) {
+            uint32_t q = 0; std::string code;
+            if (!leerU32(f, (uint64_t)p + 8 + 4ull * i, q) || !leerCadena(f, q, code)) { std::fclose(f); err = "shader ilegible"; return false; }
+            std::string path = vsdata + "/shaders/" + std::to_string(k) + "." + exts[i];
+            FILE* o = std::fopen(path.c_str(), "wb");
+            if (!o) { std::fclose(f); err = "no se puede escribir " + path; return false; }
+            bool ok = std::fwrite(code.data(), 1, code.size(), o) == code.size();
+            std::fclose(o);
+            if (!ok) { std::fclose(f); err = "disco lleno al escribir shaders"; return false; }
+        }
+    }
+    std::fclose(f);
+    return true;
+}
+
 // ------------------------------------------------------------------ primer arranque
 bool convertVsdTextures(const std::string& dataWin, const std::string& texDir, const ConvertProgress& prog, float f0, float f1, std::string& err);
 
@@ -291,6 +344,7 @@ bool convertGame(const std::string& dataWin, const std::string& srcGameDir, cons
     prog("Leyendo data.win (codigo, sprites, rooms...)", 0.0f);
     if (!convertVsd(dataWin, vsdata, err)) return false;
     prog("Datos del juego listos", 0.03f);
+    if (!exportarShaders(dataWin, vsdata, err)) return false;
 
     if (!convertVsdTextures(dataWin, vsdata + "/tex", progress, 0.03f, 0.75f, err)) return false;
 

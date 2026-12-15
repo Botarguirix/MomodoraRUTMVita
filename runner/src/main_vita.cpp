@@ -133,9 +133,13 @@ static bool runJob(const char* kTitle, std::function<bool(const vs::ConvertProgr
     return job.ok;
 }
 
+// Entrada: game/game.ios (Mac, el mismo que usa el PC) o game/data.win. Salida: root/vsdata (y root/game ya existe).
 static bool runConversion(const std::string& root, const std::string& gameDir, std::string& err) {
+    SceIoStat st;
+    std::string src = gameDir + "/game.ios";
+    if (sceIoGetstat(src.c_str(), &st) < 0) src = gameDir + "/data.win";
     return runJob("Preparando los datos del juego a partir de tus archivos de Steam.\nSolo se hace la primera vez; puede tardar unos minutos.\nNo cierres la aplicacion.",
-                  [root, gameDir](const vs::ConvertProgress& p, std::string& e) { return vs::convertGame(gameDir + "/data.win", gameDir, root, p, e); }, err);
+                  [src, root, gameDir](const vs::ConvertProgress& p, std::string& e) { return vs::convertGame(src, gameDir, root, p, e); }, err);
 }
 
 namespace vs { extern bool gProfPhaseOnly; extern bool gProfLight; }
@@ -363,6 +367,19 @@ int main(int, char**) {
         // los tamanos de textura y luego Game::init lo volvia a leer: ~8 s de mas en el arranque)
         GameData& tmp = game.d;
         vs::gVsdClock = []() { return sceKernelGetProcessTimeWide() / 1000.0; };
+        // primer arranque (o conversion interrumpida): convertir game/game.ios en la propia consola
+        SceIoStat cst, vst;
+        bool convInterrumpida = sceIoGetstat((dataDir + "/convirtiendo").c_str(), &vst) >= 0;
+        bool sinDatos = sceIoGetstat((dataDir + "/game.vsd").c_str(), &cst) < 0;
+        if (sinDatos || convInterrumpida) {
+            SceIoStat ios;
+            if (sceIoGetstat((gameDir + "/game.ios").c_str(), &ios) >= 0 || sceIoGetstat((gameDir + "/data.win").c_str(), &ios) >= 0) {
+                if (!runConversion(root, gameDir, err)) {
+                    showError("No se pudieron preparar los datos del juego.\n\n(" + err + ")\n\nRevisa que game/game.ios sea el de Mac.");
+                    sceKernelExitProcess(0); return 0;
+                }
+            }
+        }
         bootMark("leyendo game.vsd");
         if (!tmp.load(dataDir + "/game.vsd", err)) {
             showError("No se encuentran los datos de Momodora.\n\nCopia vsdata (preparado en el PC) a\nux0:data/momodora/vsdata/\n\n(" + err + ")");
