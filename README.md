@@ -16,7 +16,7 @@ juego se genera en **tu PC, a partir de tu propia copia de Steam**.
 **Versión 1.2.0** · Estado: en desarrollo. Se juega en la Vita y la mayoría de las salas va a 60 fps (medido a 444 MHz); las más
 cargadas bajan de ahí.
 
-> ⚠️ **No hay VPK para descargar.** Lleva código derivado del juego, así que cada uno genera el suyo con el convertidor.
+> ⚠️ **El VPK de la [release 1.2.0](https://github.com/Botarguirix/MomodoraRUTMVita/releases/tag/v1.2.0) lleva código derivado del juego**, así que es solo para uso personal. Puedes usarlo o generar el tuyo con el convertidor.
 > Este repositorio no incluye el juego (ni código, ni gráficos, ni música, ni textos). Hace falta tu **copia legal** en Steam.
 > No apoyo la piratería: no pidas ni compartas archivos del juego.
 
@@ -150,7 +150,7 @@ generated **on your PC from your own Steam copy**.
 **Version 1.2.0** · Status: in development. Playable on the Vita; most rooms run at 60 fps (measured at 444 MHz), the busiest
 ones drop below that.
 
-> ⚠️ **There is no VPK to download.** It contains code derived from the game, so everyone builds their own with the converter.
+> ⚠️ **The VPK in the [1.2.0 release](https://github.com/Botarguirix/MomodoraRUTMVita/releases/tag/v1.2.0) contains code derived from the game**, so it is for personal use only. You can use it or build your own with the converter.
 > This repository contains no game files (no code, art, music or text). You need your **own legal Steam copy**.
 > This project does not support piracy: do not ask for or share game files.
 
